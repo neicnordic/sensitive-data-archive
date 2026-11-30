@@ -284,12 +284,14 @@ func TestVisa_OtherRejectionsDoNotRefetchOrFlag(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			v := newRotationValidator(t, 10, srv)
+			// Warm the JWKS cache so that any fetch below would be a refetch.
+			require.Equal(t, []string{"EGAD2"}, process(t, v, rotVisa(t, priv1, srv.URL, "key-1", "EGAD2", time.Now().Add(time.Hour))).Datasets)
 			before := srv.hits.Load()
 
 			result := process(t, v, tc.visa(srv.URL))
 			assert.Empty(t, result.Datasets)
 			assert.False(t, result.KeyLookupFailed)
-			assert.LessOrEqual(t, srv.hits.Load()-before, int32(1), "should not refetch the JWKS")
+			assert.Equal(t, before, srv.hits.Load(), "should not refetch the JWKS")
 		})
 	}
 }
