@@ -142,7 +142,8 @@ The service caches nothing and issues no cookie when
   could not be fetched (including when `visa.limits.max-jwks-per-request` was
   reached), or its `kid` was still missing from the JWKS after a refetch. The
   rest of the passport still counts for this request, and the next request
-  validates the passport again.
+  validates the passport again. After a failed fetch, that `jku` is not fetched
+  again for a minute; until then, visas that need it are dropped the same way.
 
 A visa that fails validation for any other reason (untrusted `jku`, expired,
 invalid claims, bad signature with a known key) is dropped, the rest of the
