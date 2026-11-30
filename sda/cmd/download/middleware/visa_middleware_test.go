@@ -166,8 +166,8 @@ func TestTokenMiddleware_VisaKeyLookupFailureNotCached(t *testing.T) {
 		}{
 			// Request 1 fetches and refetches; request 2's refetch is rate limited.
 			{name: "kid not in JWKS", wantHits: 2},
-			// No JWKS is cached, so each request fetches.
-			{name: "JWKS unreachable", jwksFails: true, wantHits: 2},
+			// Request 2 backs off from the jku that just failed.
+			{name: "JWKS unreachable", jwksFails: true, wantHits: 1},
 		} {
 			t.Run(model+"/"+tc.name, func(t *testing.T) {
 				setPermissionModel(t, model)
