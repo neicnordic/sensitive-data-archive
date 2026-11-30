@@ -685,7 +685,7 @@ func TokenMiddleware(db DatasetLookup, visaValidator *visa.Validator, auditLogge
 				visaMinExpiry = minExp
 				// A visa whose key lookup failed may verify on the next request
 				// (key rotation, JWKS outage), so don't pin the result in a session.
-				skipCache = visaResult.KeyLookupFailed
+				skipCache = skipCache || visaResult.KeyLookupFailed
 			}
 		}
 
