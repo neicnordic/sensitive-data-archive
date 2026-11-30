@@ -96,12 +96,7 @@ func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, m
 		jc.refreshMu.Lock()
 		defer jc.refreshMu.Unlock()
 
-		if time.Since(jc.lastRefresh[normalizedJKU]) < jwksMinRefreshInterval {
-			refresh = false
-		} else {
-			// Set before fetching so a failing endpoint is rate-limited too.
-			jc.lastRefresh[normalizedJKU] = time.Now()
-		}
+		refresh = time.Since(jc.lastRefresh[normalizedJKU]) >= jwksMinRefreshInterval
 	}
 
 	// Check cache
@@ -126,6 +121,11 @@ func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, m
 		jkuTracker[normalizedJKU] = true
 	}
 
+	if refresh {
+		// Set before fetching so a failing endpoint is rate-limited too.
+		jc.lastRefresh[normalizedJKU] = time.Now()
+	}
+
 	// Fetch JWKS
 	keySet, err := jc.fetchJWKS(normalizedJKU)
 	if err != nil {
@@ -134,10 +134,9 @@ func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, m
 
 	// Cache the result
 	jc.cache.SetWithTTL(normalizedJKU, keySet, 1, jc.cacheTTL)
-	if refresh {
-		// Make the new keys visible to callers waiting on refreshMu.
-		jc.cache.Wait()
-	}
+	// ristretto applies sets asynchronously; make the keys visible to the next
+	// lookup, including callers waiting on refreshMu.
+	jc.cache.Wait()
 
 	return keySet, nil
 }
