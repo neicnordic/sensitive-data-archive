@@ -68,3 +68,6 @@ migrated only: table local_ega_ebi.fileindexfile lega_out SELECT
 migrated only: table local_ega_ebi.fileindexfile lega_out TRIGGER
 migrated only: table local_ega_ebi.fileindexfile lega_out TRUNCATE
 migrated only: table local_ega_ebi.fileindexfile lega_out UPDATE
+# Migration 04 creates this type; a fresh database does not have it.
+migrated only: type sda.encryption_algorithm PUBLIC USAGE
+migrated only: type sda.encryption_algorithm postgres USAGE
