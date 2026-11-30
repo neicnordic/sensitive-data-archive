@@ -16,6 +16,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - download: audit logging is on by default (`audit.required` now defaults to `true`), so deployments that kept the default start writing `"type":"audit"` lines to stdout; with `audit.required: false` the service logs a warning at startup, and with `app.environment: production` it refuses to start
 - postgresql: schema migration 24 fills `files.last_event` in committed batches, in physical table order, and records the schema version last, so an interrupted migration resumes instead of starting over; large databases can run the backfill before the upgrade, see `postgresql/data_migration.docs/24_pre_backfill_last_event.md`
 
+### Fixed
+
+- download: a visa signed with a key missing from the cached JWKS (e.g. after issuer key rotation) triggers one refetch of that `jku`, at most once per minute; if the key still cannot be looked up, the authentication result is not cached and no session cookie is set
+
 ## [4.1.0] - 2026-11-03
 
 ### Added

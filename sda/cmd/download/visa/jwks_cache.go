@@ -16,6 +16,14 @@ import (
 
 const maxJWKSResponseSize = 512 * 1024 // 512KB
 
+// jwksMinRefreshInterval bounds how often a JKU is refetched on unknown key IDs.
+const jwksMinRefreshInterval = time.Minute
+
+// errKeyLookup marks a visa whose signing key could not be looked up: its JWKS
+// fetch failed or was over the per-request limit, or its kid is not in the
+// JWKS. A later request may succeed.
+var errKeyLookup = errors.New("visa signing key lookup failed")
+
 // JWKSCache caches JWKS fetched from trusted JKU URLs.
 // It enforces the trusted issuer allowlist and limits on JKU fetches per request.
 type JWKSCache struct {
@@ -24,6 +32,9 @@ type JWKSCache struct {
 	cacheTTL   time.Duration
 	httpClient *http.Client
 	mu         sync.RWMutex
+
+	refreshMu   sync.Mutex
+	lastRefresh map[string]time.Time // per normalized JKU, guarded by refreshMu
 }
 
 // NewJWKSCache creates a new JWKS cache with the given trusted issuers.
@@ -38,9 +49,10 @@ func NewJWKSCache(trusted []TrustedIssuer, cacheTTL time.Duration) (*JWKSCache, 
 	}
 
 	return &JWKSCache{
-		trusted:  trusted,
-		cache:    cache,
-		cacheTTL: cacheTTL,
+		trusted:     trusted,
+		cache:       cache,
+		cacheTTL:    cacheTTL,
+		lastRefresh: make(map[string]time.Time),
 		httpClient: &http.Client{
 			Timeout: httpClientTimeout,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
@@ -61,6 +73,18 @@ func NewJWKSCache(trusted []TrustedIssuer, cacheTTL time.Duration) (*JWKSCache, 
 // It validates the pair is trusted, checks the cache, and fetches if needed.
 // The jkuTracker is used to enforce per-request limits on distinct JKU fetches.
 func (jc *JWKSCache) GetKeySet(issuer, jkuURL string, jkuTracker map[string]bool, maxJKU int) (jwk.Set, error) {
+	return jc.keySet(issuer, jkuURL, jkuTracker, maxJKU, false)
+}
+
+// RefreshKeySet refetches the JWKS for the given issuer+JKU pair, skipping the
+// cache, at most once per jwksMinRefreshInterval per JKU; a failed fetch counts.
+// When rate limited it returns the cached JWKS. Concurrent callers wait for an
+// in-flight refetch instead of starting another.
+func (jc *JWKSCache) RefreshKeySet(issuer, jkuURL string, jkuTracker map[string]bool, maxJKU int) (jwk.Set, error) {
+	return jc.keySet(issuer, jkuURL, jkuTracker, maxJKU, true)
+}
+
+func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, maxJKU int, refresh bool) (jwk.Set, error) {
 	// Validate the issuer+JKU pair is trusted
 	if !IsTrusted(jc.trusted, issuer, jkuURL) {
 		return nil, fmt.Errorf("untrusted issuer+JKU pair: iss=%s, jku=%s", issuer, jkuURL)
@@ -68,12 +92,26 @@ func (jc *JWKSCache) GetKeySet(issuer, jkuURL string, jkuTracker map[string]bool
 
 	normalizedJKU := NormalizeURL(jkuURL)
 
-	// Check cache
-	if val, found := jc.cache.Get(normalizedJKU); found {
-		if ks, ok := val.(jwk.Set); ok {
-			log.Debugf("JWKS cache hit for %s", normalizedJKU)
+	if refresh {
+		jc.refreshMu.Lock()
+		defer jc.refreshMu.Unlock()
 
-			return ks, nil
+		if time.Since(jc.lastRefresh[normalizedJKU]) < jwksMinRefreshInterval {
+			refresh = false
+		} else {
+			// Set before fetching so a failing endpoint is rate-limited too.
+			jc.lastRefresh[normalizedJKU] = time.Now()
+		}
+	}
+
+	// Check cache
+	if !refresh {
+		if val, found := jc.cache.Get(normalizedJKU); found {
+			if ks, ok := val.(jwk.Set); ok {
+				log.Debugf("JWKS cache hit for %s", normalizedJKU)
+
+				return ks, nil
+			}
 		}
 	}
 
@@ -82,7 +120,7 @@ func (jc *JWKSCache) GetKeySet(issuer, jkuURL string, jkuTracker map[string]bool
 	// attempts still count against the limit.
 	if !jkuTracker[normalizedJKU] {
 		if len(jkuTracker) >= maxJKU {
-			return nil, fmt.Errorf("exceeded max JWKS fetches per request (%d)", maxJKU)
+			return nil, fmt.Errorf("%w: exceeded max JWKS fetches per request (%d)", errKeyLookup, maxJKU)
 		}
 		// Mark as attempted before fetch to count against limit even on failure
 		jkuTracker[normalizedJKU] = true
@@ -91,11 +129,15 @@ func (jc *JWKSCache) GetKeySet(issuer, jkuURL string, jkuTracker map[string]bool
 	// Fetch JWKS
 	keySet, err := jc.fetchJWKS(normalizedJKU)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", errKeyLookup, err)
 	}
 
 	// Cache the result
 	jc.cache.SetWithTTL(normalizedJKU, keySet, 1, jc.cacheTTL)
+	if refresh {
+		// Make the new keys visible to callers waiting on refreshMu.
+		jc.cache.Wait()
+	}
 
 	return keySet, nil
 }
