@@ -237,6 +237,13 @@ func TestVisa_KidMismatchVerifiedByOtherKeyDoesNotRefetch(t *testing.T) {
 	assert.Equal(t, []string{"EGAD1"}, result.Datasets)
 	assert.False(t, result.KeyLookupFailed)
 	assert.EqualValues(t, 1, srv.hits.Load())
+
+	// An expired visa of the same shape is a plain rejection (its claims are
+	// checked before the JWKS lookup), not a key lookup failure.
+	result = process(t, v, rotVisa(t, priv, srv.URL, "unlisted-kid", "EGAD2", time.Now().Add(-time.Hour)))
+	assert.Empty(t, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 1, srv.hits.Load())
 }
 
 func TestVisa_OtherRejectionsDoNotRefetchOrFlag(t *testing.T) {
@@ -280,7 +287,7 @@ func TestVisa_RefetchRespectsMaxJWKSPerRequest(t *testing.T) {
 	privA, pubA := newKidKey(t, "a-1")
 	privB, pubB := newKidKey(t, "b-1")
 	privA2, pubA2 := newKidKey(t, "a-2")
-	privB2, _ := newKidKey(t, "b-2")
+	privB2, pubB2 := newKidKey(t, "b-2")
 	srvA := newRotatingJWKS(t, pubA)
 	srvB := newRotatingJWKS(t, pubB)
 	v := newRotationValidator(t, 1, srvA, srvB)
@@ -291,12 +298,54 @@ func TestVisa_RefetchRespectsMaxJWKSPerRequest(t *testing.T) {
 
 	// Both issuers rotate; only one refetch fits in this request.
 	srvA.addKey(t, pubA2)
-	result := process(t, v,
-		rotVisa(t, privA2, srvA.URL, "a-2", "EGAD2", time.Now().Add(time.Hour)),
-		rotVisa(t, privB2, srvB.URL, "b-2", "EGAD3", time.Now().Add(time.Hour)),
-	)
+	srvB.addKey(t, pubB2)
+	visaA2 := rotVisa(t, privA2, srvA.URL, "a-2", "EGAD2", time.Now().Add(time.Hour))
+	visaB2 := rotVisa(t, privB2, srvB.URL, "b-2", "EGAD3", time.Now().Add(time.Hour))
+
+	result := process(t, v, visaA2, visaB2)
 	assert.Equal(t, []string{"EGAD2"}, result.Datasets)
 	assert.True(t, result.KeyLookupFailed, "the visa from B was not verified, so the result must not be cached")
 	assert.EqualValues(t, 2, srvA.hits.Load())
 	assert.EqualValues(t, 1, srvB.hits.Load(), "refetch beyond max-jwks-per-request must not happen")
+
+	// The blocked refetch did not use up B's rate limit: the next request
+	// (A's visa now comes from the validation cache) refetches B.
+	result = process(t, v, visaA2, visaB2)
+	assert.ElementsMatch(t, []string{"EGAD2", "EGAD3"}, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srvB.hits.Load())
+}
+
+func TestVisa_ConcurrentUnknownKidShareOneRefetch(t *testing.T) {
+	priv1, pub1 := newKidKey(t, "key-1")
+	priv2, pub2 := newKidKey(t, "key-2")
+	srv := newRotatingJWKS(t, pub1)
+	v := newRotationValidator(t, 10, srv)
+
+	require.Equal(t, []string{"EGAD1"}, process(t, v, rotVisa(t, priv1, srv.URL, "key-1", "EGAD1", time.Now().Add(time.Hour))).Datasets)
+	srv.addKey(t, pub2)
+
+	const n = 8
+	visas := make([]string, n)
+	for i := range visas {
+		// Distinct visas so that none is served from the validation cache.
+		visas[i] = rotVisa(t, priv2, srv.URL, "key-2", "EGAD2", time.Now().Add(time.Hour+time.Duration(i)*time.Second))
+	}
+
+	results := make([]*VisaResult, n)
+	errs := make([]error, n)
+	var wg sync.WaitGroup
+	for i := range n {
+		wg.Go(func() {
+			results[i], errs[i] = v.processVisas(context.Background(), Identity{Issuer: rotIssuer, Subject: "user-123"}, []string{visas[i]})
+		})
+	}
+	wg.Wait()
+
+	for i := range n {
+		require.NoError(t, errs[i])
+		assert.Equal(t, []string{"EGAD2"}, results[i].Datasets, "request %d", i)
+		assert.False(t, results[i].KeyLookupFailed, "request %d", i)
+	}
+	assert.EqualValues(t, 2, srv.hits.Load(), "concurrent unknown kids should share one refetch")
 }
