@@ -155,6 +155,44 @@ func TestTokenMiddleware_VisaFailureReturns401InVisaMode(t *testing.T) {
 	assert.Equal(t, http.StatusUnauthorized, resp.Code)
 }
 
+func TestTokenMiddleware_VisaKeyLookupFailureNotCached(t *testing.T) {
+	ensureTestConfig(t)
+
+	for _, model := range []string{"combined", "visa"} {
+		for _, tc := range []struct {
+			name      string
+			jwksFails bool
+			wantHits  int32
+		}{
+			// Request 1 fetches and refetches; request 2's refetch is rate limited.
+			{name: "kid not in JWKS", wantHits: 2},
+			// No JWKS is cached, so each request fetches.
+			{name: "JWKS unreachable", jwksFails: true, wantHits: 2},
+		} {
+			t.Run(model+"/"+tc.name, func(t *testing.T) {
+				setPermissionModel(t, model)
+				token, _ := setupAuthAndToken(t, "user-123")
+				validator, jwks := newVisaValidatorWithUnknownKey(t)
+				jwks.setFail(tc.jwksFails)
+
+				r := newTestRouter(t, &fakeDatasetLookup{datasets: []string{"owned-1"}}, validator)
+
+				for range 2 {
+					resp := doRequest(t, r, token, "")
+					assert.Equal(t, http.StatusOK, resp.Code)
+					assert.Empty(t, resp.Header().Values("Set-Cookie"), "no session cookie after a visa key lookup failure")
+					assert.Empty(t, decodeAuthResponse(t, resp.Body).Visa)
+
+					tokenCache.cache.Wait()
+					_, cached := tokenCache.Get(sha256Hex(token))
+					assert.False(t, cached, "auth context must not be cached")
+				}
+				assert.Equal(t, tc.wantHits, jwks.hits.Load())
+			})
+		}
+	}
+}
+
 func TestTokenMiddleware_LegacyCookieFallback(t *testing.T) {
 	ensureTestConfig(t)
 	setPermissionModel(t, "combined")
@@ -352,6 +390,43 @@ func newVisaValidatorWithUserinfoFailure(t *testing.T) (*visa.Validator, *int32)
 	require.NoError(t, err)
 
 	return validator, &calls
+}
+
+// newVisaValidatorWithUnknownKey returns a validator whose only visa is signed
+// with a key that its issuer's JWKS does not publish, as after a key rotation.
+func newVisaValidatorWithUnknownKey(t *testing.T) (*visa.Validator, *rotatingJWKS) {
+	t.Helper()
+
+	issuer := "https://visa-issuer.example"
+	_, oldPub := newKidKeyPair(t, "old-key")
+	newPriv, _ := newKidKeyPair(t, "new-key")
+	jwks := newRotatingJWKSServer(t, oldPub)
+
+	visaJWT := signVisaJWT(t, newPriv, jwks.URL, "new-key", issuer, "user-123", visaClaim("visa-1"), time.Now().Add(time.Hour))
+
+	userinfoServer := newUserinfoServer(t, []string{visaJWT}, http.StatusOK, nil)
+	t.Cleanup(userinfoServer.Close)
+
+	checker := &fakeDatasetChecker{existing: map[string]bool{"visa-1": true}}
+	cfg := visa.ValidatorConfig{
+		Source:             "userinfo",
+		UserinfoURL:        userinfoServer.URL,
+		DatasetIDMode:      "raw",
+		IdentityMode:       "broker-bound",
+		ValidateAsserted:   true,
+		ClockSkew:          0,
+		MaxVisas:           200,
+		MaxJWKSPerReq:      10,
+		MaxVisaSize:        16 * 1024,
+		JWKCacheTTL:        time.Minute,
+		ValidationCacheTTL: time.Minute,
+		UserinfoCacheTTL:   0,
+	}
+
+	validator, err := visa.NewValidator(cfg, []visa.TrustedIssuer{{ISS: issuer, JKU: jwks.URL}}, checker)
+	require.NoError(t, err)
+
+	return validator, jwks
 }
 
 func newUserinfoServer(t *testing.T, passports []string, status int, calls *int32) *httptest.Server {

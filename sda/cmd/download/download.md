@@ -136,9 +136,17 @@ The service caches nothing and issues no cookie when
   visa has already expired, or
 - visa retrieval or passport processing failed under `permission.model:
   combined`. The request is served from ownership data alone, and skipping the
-  cache keeps a visa outage from pinning a reduced dataset list into a session.
-  A single visa that fails validation is a different case: it is dropped, the
-  rest of the passport still counts, and the result is cached.
+  cache keeps a visa outage from pinning a reduced dataset list into a session,
+  or
+- a visa was dropped because its signing key could not be looked up: its JWKS
+  could not be fetched (including when `visa.limits.max-jwks-per-request` was
+  reached), or its `kid` was still missing from the JWKS after a refetch. The
+  rest of the passport still counts for this request, and the next request
+  validates the passport again.
+
+A visa that fails validation for any other reason (untrusted `jku`, expired,
+invalid claims, bad signature with a known key) is dropped, the rest of the
+passport still counts, and the result is cached.
 
 #### Operational notes
 
@@ -248,7 +256,9 @@ visas to determine dataset access.
 1. After authentication, the userinfo endpoint is called to retrieve the `ga4gh_passport_v1` claim
 2. Each visa JWT in the passport is validated:
    - The `(iss, jku)` pair must appear in the trusted issuers allowlist
-   - The JWKS at the `jku` URL is fetched (cached) and the visa signature is verified
+   - The JWKS at the `jku` URL is fetched (cached) and the visa signature is verified.
+     If the visa's `kid` is not in the cached JWKS (e.g. after issuer key rotation),
+     the JWKS is refetched, at most once per minute per `jku`, and verification is retried once
    - The visa must not be expired
 3. Only `ControlledAccessGrants` type visas are processed:
    - `by` must be non-empty

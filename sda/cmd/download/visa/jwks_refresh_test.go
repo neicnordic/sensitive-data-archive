@@ -1,0 +1,302 @@
+//go:build visas
+
+package visa
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	log "github.com/sirupsen/logrus"
+	logtest "github.com/sirupsen/logrus/hooks/test"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+const rotIssuer = "https://visa-issuer.example"
+
+// rotatingJWKS serves a mutable JWKS and counts fetches.
+type rotatingJWKS struct {
+	*httptest.Server
+	mu   sync.Mutex
+	keys jwk.Set
+	fail bool
+	hits atomic.Int32
+}
+
+func newRotatingJWKS(t *testing.T, keys ...jwk.Key) *rotatingJWKS {
+	t.Helper()
+
+	s := &rotatingJWKS{keys: jwk.NewSet()}
+	for _, k := range keys {
+		s.addKey(t, k)
+	}
+	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		s.hits.Add(1)
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.fail {
+			w.WriteHeader(http.StatusInternalServerError)
+
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(s.keys)
+	}))
+	t.Cleanup(s.Close)
+
+	return s
+}
+
+func (s *rotatingJWKS) addKey(t *testing.T, k jwk.Key) {
+	t.Helper()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	require.NoError(t, s.keys.AddKey(k))
+}
+
+func (s *rotatingJWKS) setFail(fail bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.fail = fail
+}
+
+func newKidKey(t *testing.T, kid string) (*rsa.PrivateKey, jwk.Key) {
+	t.Helper()
+
+	priv, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	pub, err := jwk.Import[jwk.Key](&priv.PublicKey)
+	require.NoError(t, err)
+	if kid != "" {
+		require.NoError(t, pub.Set(jwk.KeyIDKey, kid))
+	}
+
+	return priv, pub
+}
+
+// newRotationValidator returns a validator trusting rotIssuer at each server's URL.
+func newRotationValidator(t *testing.T, maxJWKS int, servers ...*rotatingJWKS) *Validator {
+	t.Helper()
+
+	trusted := make([]TrustedIssuer, 0, len(servers))
+	for _, s := range servers {
+		trusted = append(trusted, TrustedIssuer{ISS: rotIssuer, JKU: s.URL})
+	}
+	cfg := DefaultConfig()
+	cfg.MaxJWKSPerReq = maxJWKS
+
+	return setupValidatorWithPassports(t, nil, trusted, map[string]bool{"EGAD1": true, "EGAD2": true, "EGAD3": true}, cfg)
+}
+
+func rotVisa(t *testing.T, priv *rsa.PrivateKey, jku, kid, dataset string, exp time.Time) string {
+	t.Helper()
+
+	return signVisaJWT(t, priv, jku, kid, rotIssuer, "user-123", baseVisaClaim(dataset), exp)
+}
+
+func process(t *testing.T, v *Validator, passport ...string) *VisaResult {
+	t.Helper()
+
+	result, err := v.processVisas(context.Background(), Identity{Issuer: rotIssuer, Subject: "user-123"}, passport)
+	require.NoError(t, err)
+
+	return result
+}
+
+// expireRefreshInterval lets the next unknown kid refetch, as if
+// jwksMinRefreshInterval had passed.
+func expireRefreshInterval(v *Validator) {
+	v.jwksCache.refreshMu.Lock()
+	clear(v.jwksCache.lastRefresh)
+	v.jwksCache.refreshMu.Unlock()
+}
+
+func TestVisa_UnknownKidRefetchesJWKS(t *testing.T) {
+	priv1, pub1 := newKidKey(t, "key-1")
+	priv2, pub2 := newKidKey(t, "key-2")
+	srv := newRotatingJWKS(t, pub1)
+	v := newRotationValidator(t, 10, srv)
+
+	result := process(t, v, rotVisa(t, priv1, srv.URL, "key-1", "EGAD1", time.Now().Add(time.Hour)))
+	require.Equal(t, []string{"EGAD1"}, result.Datasets)
+	require.EqualValues(t, 1, srv.hits.Load())
+
+	// Issuer rotates: two visas signed with the new key share one refetch.
+	srv.addKey(t, pub2)
+	result = process(t, v,
+		rotVisa(t, priv2, srv.URL, "key-2", "EGAD2", time.Now().Add(time.Hour)),
+		rotVisa(t, priv2, srv.URL, "key-2", "EGAD3", time.Now().Add(time.Hour)),
+	)
+	assert.ElementsMatch(t, []string{"EGAD2", "EGAD3"}, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srv.hits.Load(), "unknown kid should refetch the JWKS exactly once")
+}
+
+func TestVisa_UnknownKidRefetchIsRateLimited(t *testing.T) {
+	priv1, pub1 := newKidKey(t, "key-1")
+	priv2, pub2 := newKidKey(t, "key-2")
+	srv := newRotatingJWKS(t, pub1)
+	v := newRotationValidator(t, 10, srv)
+	newKeyVisa := rotVisa(t, priv2, srv.URL, "key-2", "EGAD2", time.Now().Add(time.Hour))
+
+	require.Equal(t, []string{"EGAD1"}, process(t, v, rotVisa(t, priv1, srv.URL, "key-1", "EGAD1", time.Now().Add(time.Hour))).Datasets)
+
+	// Refetch happens, but the issuer has not published key-2 yet.
+	result := process(t, v, newKeyVisa)
+	assert.Empty(t, result.Datasets)
+	assert.True(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srv.hits.Load())
+
+	// Within the interval no refetch happens, and the result is still flagged.
+	srv.addKey(t, pub2)
+	result = process(t, v, newKeyVisa)
+	assert.Empty(t, result.Datasets)
+	assert.True(t, result.KeyLookupFailed, "a rate-limited refetch must still flag the key lookup failure")
+	assert.EqualValues(t, 2, srv.hits.Load(), "refetch within the interval should be rate limited")
+
+	expireRefreshInterval(v)
+	result = process(t, v, newKeyVisa)
+	assert.Equal(t, []string{"EGAD2"}, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 3, srv.hits.Load())
+}
+
+func TestVisa_FailedRefetchIsFlaggedAndRateLimited(t *testing.T) {
+	origLevel := log.GetLevel()
+	log.SetLevel(log.DebugLevel)
+	t.Cleanup(func() { log.SetLevel(origLevel) })
+	hook := logtest.NewGlobal()
+	t.Cleanup(hook.Reset)
+
+	priv1, pub1 := newKidKey(t, "key-1")
+	priv2, _ := newKidKey(t, "key-2")
+	srv := newRotatingJWKS(t, pub1)
+	v := newRotationValidator(t, 10, srv)
+	newKeyVisa := rotVisa(t, priv2, srv.URL, "key-2", "EGAD2", time.Now().Add(time.Hour))
+
+	require.Equal(t, []string{"EGAD1"}, process(t, v, rotVisa(t, priv1, srv.URL, "key-1", "EGAD1", time.Now().Add(time.Hour))).Datasets)
+
+	srv.setFail(true)
+	result := process(t, v, newKeyVisa)
+	assert.True(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srv.hits.Load())
+
+	// The failed fetch counts against the rate limit.
+	result = process(t, v, newKeyVisa)
+	assert.True(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srv.hits.Load())
+
+	for _, e := range hook.AllEntries() {
+		assert.NotContains(t, e.Message, newKeyVisa, "logs must not contain the visa")
+	}
+}
+
+func TestVisa_ColdJWKSFetchFailureIsFlagged(t *testing.T) {
+	priv, _ := newKidKey(t, "key-1")
+	srv := newRotatingJWKS(t)
+	srv.setFail(true)
+	v := newRotationValidator(t, 10, srv)
+
+	result := process(t, v, rotVisa(t, priv, srv.URL, "key-1", "EGAD1", time.Now().Add(time.Hour)))
+	assert.Empty(t, result.Datasets)
+	assert.True(t, result.KeyLookupFailed)
+}
+
+func TestVisa_EmptyCachedJWKSRefetches(t *testing.T) {
+	priv, pub := newKidKey(t, "key-1")
+	srv := newRotatingJWKS(t)
+	v := newRotationValidator(t, 10, srv)
+
+	// Cache the issuer's JWKS while it is still empty.
+	_, err := v.jwksCache.GetKeySet(rotIssuer, srv.URL, map[string]bool{}, 10)
+	require.NoError(t, err)
+
+	srv.addKey(t, pub)
+	result := process(t, v, rotVisa(t, priv, srv.URL, "key-1", "EGAD1", time.Now().Add(time.Hour)))
+	assert.Equal(t, []string{"EGAD1"}, result.Datasets)
+	assert.EqualValues(t, 2, srv.hits.Load())
+}
+
+func TestVisa_KidMismatchVerifiedByOtherKeyDoesNotRefetch(t *testing.T) {
+	// jws.WithRequireKid(false) tries every key, so a visa whose kid is not in
+	// the JWKS still verifies against a matching key without a refetch.
+	priv, pub := newKidKey(t, "")
+	srv := newRotatingJWKS(t, pub)
+	v := newRotationValidator(t, 10, srv)
+
+	result := process(t, v, rotVisa(t, priv, srv.URL, "unlisted-kid", "EGAD1", time.Now().Add(time.Hour)))
+	assert.Equal(t, []string{"EGAD1"}, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 1, srv.hits.Load())
+}
+
+func TestVisa_OtherRejectionsDoNotRefetchOrFlag(t *testing.T) {
+	priv1, pub1 := newKidKey(t, "key-1")
+	otherPriv, _ := newKidKey(t, "key-1")
+	srv := newRotatingJWKS(t, pub1)
+
+	missingBy := baseVisaClaim("EGAD1")
+	delete(missingBy, "by")
+
+	for _, tc := range []struct {
+		name string
+		visa func(jku string) string
+	}{
+		{"expired", func(jku string) string {
+			return rotVisa(t, priv1, jku, "key-1", "EGAD1", time.Now().Add(-time.Hour))
+		}},
+		{"bad signature with known kid", func(jku string) string {
+			return rotVisa(t, otherPriv, jku, "key-1", "EGAD1", time.Now().Add(time.Hour))
+		}},
+		{"invalid claims", func(jku string) string {
+			return signVisaJWT(t, priv1, jku, "key-1", rotIssuer, "user-123", missingBy, time.Now().Add(time.Hour))
+		}},
+		{"untrusted jku", func(string) string {
+			return rotVisa(t, priv1, "https://untrusted.example/jwks", "key-1", "EGAD1", time.Now().Add(time.Hour))
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			v := newRotationValidator(t, 10, srv)
+			before := srv.hits.Load()
+
+			result := process(t, v, tc.visa(srv.URL))
+			assert.Empty(t, result.Datasets)
+			assert.False(t, result.KeyLookupFailed)
+			assert.LessOrEqual(t, srv.hits.Load()-before, int32(1), "should not refetch the JWKS")
+		})
+	}
+}
+
+func TestVisa_RefetchRespectsMaxJWKSPerRequest(t *testing.T) {
+	privA, pubA := newKidKey(t, "a-1")
+	privB, pubB := newKidKey(t, "b-1")
+	privA2, pubA2 := newKidKey(t, "a-2")
+	privB2, _ := newKidKey(t, "b-2")
+	srvA := newRotatingJWKS(t, pubA)
+	srvB := newRotatingJWKS(t, pubB)
+	v := newRotationValidator(t, 1, srvA, srvB)
+
+	// Warm both JWKS caches, one request each.
+	require.Len(t, process(t, v, rotVisa(t, privA, srvA.URL, "a-1", "EGAD1", time.Now().Add(time.Hour))).Datasets, 1)
+	require.Len(t, process(t, v, rotVisa(t, privB, srvB.URL, "b-1", "EGAD1", time.Now().Add(time.Hour))).Datasets, 1)
+
+	// Both issuers rotate; only one refetch fits in this request.
+	srvA.addKey(t, pubA2)
+	result := process(t, v,
+		rotVisa(t, privA2, srvA.URL, "a-2", "EGAD2", time.Now().Add(time.Hour)),
+		rotVisa(t, privB2, srvB.URL, "b-2", "EGAD3", time.Now().Add(time.Hour)),
+	)
+	assert.Equal(t, []string{"EGAD2"}, result.Datasets)
+	assert.True(t, result.KeyLookupFailed, "the visa from B was not verified, so the result must not be cached")
+	assert.EqualValues(t, 2, srvA.hits.Load())
+	assert.EqualValues(t, 1, srvB.hits.Load(), "refetch beyond max-jwks-per-request must not happen")
+}
