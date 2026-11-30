@@ -1,0 +1,70 @@
+# Differences between the migrated and the fresh database that exist today.
+# 80_compare_privileges.sh ignores lines that start with '#' and fails on any
+# other difference. Keep the lines in the order the test prints them.
+# The trigger function is in local_ega_ebi on a fresh database and in local_ega on a migrated one.
+fresh only: function local_ega_ebi.filedataset_insert() PUBLIC EXECUTE
+fresh only: function local_ega_ebi.filedataset_insert() postgres EXECUTE
+# Role memberships and grants that are in 04_grants.sql and in no migration.
+fresh only: member api lega_in MEMBER
+fresh only: member api lega_out MEMBER
+fresh only: table sda.checksums ingest DELETE
+fresh only: table sda.datasets mapper UPDATE
+fresh only: table sda.encryption_keys ingest INSERT
+fresh only: table sda.file_dataset finalize SELECT
+fresh only: table sda.file_dataset ingest SELECT
+fresh only: table sda.file_dataset mapper SELECT
+fresh only: table sda.file_dataset sync SELECT
+fresh only: table sda.file_dataset verify SELECT
+fresh only: table sda.file_events api SELECT
+fresh only: view local_ega.main ingest UPDATE
+migrated only: function local_ega.filedataset_insert() PUBLIC EXECUTE
+migrated only: function local_ega.filedataset_insert() postgres EXECUTE
+# Direct membership and direct grants for lega_in and lega_out that a fresh database does not have.
+migrated only: member base lega_out MEMBER
+migrated only: schema local_ega_download lega_out USAGE
+migrated only: schema local_ega_ebi lega_out USAGE
+migrated only: schema sda lega_in USAGE
+migrated only: sequence local_ega_download.errors_id_seq lega_out SELECT
+migrated only: sequence local_ega_download.errors_id_seq lega_out UPDATE
+migrated only: sequence local_ega_download.errors_id_seq lega_out USAGE
+migrated only: sequence local_ega_download.requests_id_seq lega_out SELECT
+migrated only: sequence local_ega_download.requests_id_seq lega_out UPDATE
+migrated only: sequence local_ega_download.requests_id_seq lega_out USAGE
+migrated only: sequence local_ega_download.success_id_seq lega_out SELECT
+migrated only: sequence local_ega_download.success_id_seq lega_out UPDATE
+migrated only: sequence local_ega_download.success_id_seq lega_out USAGE
+migrated only: sequence local_ega_ebi.fileindexfile_id_seq lega_out SELECT
+migrated only: sequence local_ega_ebi.fileindexfile_id_seq lega_out UPDATE
+migrated only: sequence local_ega_ebi.fileindexfile_id_seq lega_out USAGE
+migrated only: table local_ega_download.errors lega_out DELETE
+migrated only: table local_ega_download.errors lega_out INSERT
+migrated only: table local_ega_download.errors lega_out MAINTAIN
+migrated only: table local_ega_download.errors lega_out REFERENCES
+migrated only: table local_ega_download.errors lega_out SELECT
+migrated only: table local_ega_download.errors lega_out TRIGGER
+migrated only: table local_ega_download.errors lega_out TRUNCATE
+migrated only: table local_ega_download.errors lega_out UPDATE
+migrated only: table local_ega_download.requests lega_out DELETE
+migrated only: table local_ega_download.requests lega_out INSERT
+migrated only: table local_ega_download.requests lega_out MAINTAIN
+migrated only: table local_ega_download.requests lega_out REFERENCES
+migrated only: table local_ega_download.requests lega_out SELECT
+migrated only: table local_ega_download.requests lega_out TRIGGER
+migrated only: table local_ega_download.requests lega_out TRUNCATE
+migrated only: table local_ega_download.requests lega_out UPDATE
+migrated only: table local_ega_download.success lega_out DELETE
+migrated only: table local_ega_download.success lega_out INSERT
+migrated only: table local_ega_download.success lega_out MAINTAIN
+migrated only: table local_ega_download.success lega_out REFERENCES
+migrated only: table local_ega_download.success lega_out SELECT
+migrated only: table local_ega_download.success lega_out TRIGGER
+migrated only: table local_ega_download.success lega_out TRUNCATE
+migrated only: table local_ega_download.success lega_out UPDATE
+migrated only: table local_ega_ebi.fileindexfile lega_out DELETE
+migrated only: table local_ega_ebi.fileindexfile lega_out INSERT
+migrated only: table local_ega_ebi.fileindexfile lega_out MAINTAIN
+migrated only: table local_ega_ebi.fileindexfile lega_out REFERENCES
+migrated only: table local_ega_ebi.fileindexfile lega_out SELECT
+migrated only: table local_ega_ebi.fileindexfile lega_out TRIGGER
+migrated only: table local_ega_ebi.fileindexfile lega_out TRUNCATE
+migrated only: table local_ega_ebi.fileindexfile lega_out UPDATE
