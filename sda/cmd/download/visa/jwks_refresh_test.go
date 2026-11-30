@@ -4,6 +4,8 @@ package visa
 
 import (
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -97,7 +99,7 @@ func newRotationValidator(t *testing.T, maxJWKS int, servers ...*rotatingJWKS) *
 	return setupValidatorWithPassports(t, nil, trusted, map[string]bool{"EGAD1": true, "EGAD2": true, "EGAD3": true}, cfg)
 }
 
-func rotVisa(t *testing.T, priv *rsa.PrivateKey, jku, kid, dataset string, exp time.Time) string {
+func rotVisa(t *testing.T, priv any, jku, kid, dataset string, exp time.Time) string {
 	t.Helper()
 
 	return signVisaJWT(t, priv, jku, kid, rotIssuer, "user-123", baseVisaClaim(dataset), exp)
@@ -279,6 +281,72 @@ func TestVisa_OtherRejectionsDoNotRefetchOrFlag(t *testing.T) {
 			assert.Empty(t, result.Datasets)
 			assert.False(t, result.KeyLookupFailed)
 			assert.LessOrEqual(t, srv.hits.Load()-before, int32(1), "should not refetch the JWKS")
+		})
+	}
+}
+
+func newECKey(t *testing.T, kid string) (*ecdsa.PrivateKey, jwk.Key) {
+	t.Helper()
+
+	priv, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	pub, err := jwk.Import[jwk.Key](&priv.PublicKey)
+	require.NoError(t, err)
+	require.NoError(t, pub.Set(jwk.KeyIDKey, kid))
+
+	return priv, pub
+}
+
+func TestVisa_KeyTypeChangeRefetchesJWKS(t *testing.T) {
+	rsaPriv, rsaPub := newKidKey(t, "rsa-1")
+	ecPriv, ecPub := newECKey(t, "ec-1")
+	srv := newRotatingJWKS(t, rsaPub)
+	v := newRotationValidator(t, 10, srv)
+
+	require.Equal(t, []string{"EGAD1"}, process(t, v, rotVisa(t, rsaPriv, srv.URL, "rsa-1", "EGAD1", time.Now().Add(time.Hour))).Datasets)
+
+	// The issuer moves from RSA to EC, so no cached key even fits the new visa's alg.
+	srv.addKey(t, ecPub)
+	result := process(t, v, rotVisa(t, ecPriv, srv.URL, "ec-1", "EGAD2", time.Now().Add(time.Hour)))
+	assert.Equal(t, []string{"EGAD2"}, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srv.hits.Load())
+}
+
+func TestHasUnknownKey(t *testing.T) {
+	rsaPriv, rsaPub := newKidKey(t, "rsa-1")
+	otherPriv, _ := newKidKey(t, "rsa-1")
+	ecPriv, _ := newECKey(t, "ec-1")
+	kidlessPriv, kidlessPub := newKidKey(t, "")
+	set := func(keys ...jwk.Key) jwk.Set {
+		s := jwk.NewSet()
+		for _, k := range keys {
+			require.NoError(t, s.AddKey(k))
+		}
+
+		return s
+	}
+	v := &Validator{config: DefaultConfig()}
+
+	for _, tc := range []struct {
+		name string
+		priv any
+		kid  string
+		exp  time.Duration
+		keys jwk.Set
+		want bool
+	}{
+		{"empty key set", rsaPriv, "rsa-1", time.Hour, set(), true},
+		{"new key of another type", ecPriv, "ec-1", time.Hour, set(rsaPub), true},
+		{"new key of the same type", otherPriv, "rsa-2", time.Hour, set(rsaPub), true},
+		{"bad signature with known kid", otherPriv, "rsa-1", time.Hour, set(rsaPub), false},
+		// The kid-less key verifies the signature; only the claims fail.
+		{"claims fail after verification", kidlessPriv, "unlisted", -time.Hour, set(kidlessPub), false},
+		{"verified", kidlessPriv, "unlisted", time.Hour, set(kidlessPub), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := v.verifyVisa(rotVisa(t, tc.priv, "https://jku.example", tc.kid, "EGAD1", time.Now().Add(tc.exp)), tc.keys)
+			assert.Equal(t, tc.want, hasUnknownKey(err, tc.kid, tc.keys), "err: %v", err)
 		})
 	}
 }

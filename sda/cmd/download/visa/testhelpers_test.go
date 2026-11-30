@@ -4,6 +4,7 @@ package visa
 
 import (
 	"context"
+	"crypto/ecdsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
@@ -80,7 +81,8 @@ func newUserinfoServer(t *testing.T, passports []string) *httptest.Server {
 	}))
 }
 
-func signVisaJWT(t *testing.T, priv *rsa.PrivateKey, jku, kid, iss, sub string, visa map[string]any, exp time.Time) string {
+// signVisaJWT signs with RS256, or ES256 when priv is an *ecdsa.PrivateKey.
+func signVisaJWT(t *testing.T, priv any, jku, kid, iss, sub string, visa map[string]any, exp time.Time) string {
 	t.Helper()
 
 	token := jwt.New()
@@ -95,7 +97,11 @@ func signVisaJWT(t *testing.T, priv *rsa.PrivateKey, jku, kid, iss, sub string, 
 	require.NoError(t, headers.Set(jwk.KeyIDKey, kid))
 	require.NoError(t, headers.Set("jku", jku))
 
-	signed, err := jwt.Sign(token, jwt.WithKey(jwa.RS256(), priv, jws.WithProtectedHeaders(headers)))
+	alg := jwa.RS256()
+	if _, ok := priv.(*ecdsa.PrivateKey); ok {
+		alg = jwa.ES256()
+	}
+	signed, err := jwt.Sign(token, jwt.WithKey(alg, priv, jws.WithProtectedHeaders(headers)))
 	require.NoError(t, err)
 
 	return string(signed)

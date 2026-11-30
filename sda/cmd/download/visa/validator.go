@@ -401,13 +401,12 @@ func (v *Validator) verifyVisa(visaJWT string, keySet jwk.Set) (jwt.Token, error
 	)
 }
 
-// hasUnknownKey reports whether err means no key matched because the visa's
-// kid is not in keySet, e.g. after issuer key rotation. A visa without kid, or
-// an empty keySet, counts as unknown. Other failures (expiry, bad signature
-// with a known kid) return false.
+// hasUnknownKey reports whether err means no key verified the signature because
+// the visa's kid is not in keySet, e.g. after issuer key rotation, including a
+// rotation to another key type or into an empty set. A visa without kid counts
+// as unknown. Other failures (claims, bad signature with a known kid) return false.
 func hasUnknownKey(err error, kid string, keySet jwk.Set) bool {
-	// jwx does not report an empty key set as a verification error.
-	if err == nil || (keySet.Len() > 0 && !errors.Is(err, jws.VerificationError())) {
+	if !errors.Is(err, jws.VerifyError()) {
 		return false
 	}
 	_, found := keySet.LookupKeyID(kid)
