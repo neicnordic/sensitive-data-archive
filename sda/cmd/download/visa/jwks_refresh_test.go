@@ -114,12 +114,15 @@ func process(t *testing.T, v *Validator, passport ...string) *VisaResult {
 	return result
 }
 
-// expireRefreshInterval lets the next unknown kid refetch, as if
-// jwksMinRefreshInterval had passed.
+// expireRefreshInterval ends the refetch rate limit and the back-off after a
+// failed fetch, as if jwksMinRefreshInterval had passed.
 func expireRefreshInterval(v *Validator) {
 	v.jwksCache.refreshMu.Lock()
 	clear(v.jwksCache.lastRefresh)
 	v.jwksCache.refreshMu.Unlock()
+	v.jwksCache.failMu.Lock()
+	clear(v.jwksCache.lastFailure)
+	v.jwksCache.failMu.Unlock()
 }
 
 func TestVisa_UnknownKidRefetchesJWKS(t *testing.T) {
@@ -195,6 +198,12 @@ func TestVisa_FailedRefetchIsFlaggedAndRateLimited(t *testing.T) {
 	// The failed fetch counts against the rate limit.
 	result = process(t, v, newKeyVisa)
 	assert.True(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srv.hits.Load())
+
+	// It does not block visas that the cached keys still verify.
+	result = process(t, v, rotVisa(t, priv1, srv.URL, "key-1", "EGAD3", time.Now().Add(time.Hour)))
+	assert.Equal(t, []string{"EGAD3"}, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
 	assert.EqualValues(t, 2, srv.hits.Load())
 
 	for _, e := range hook.AllEntries() {
@@ -349,6 +358,37 @@ func TestHasUnknownKey(t *testing.T) {
 			assert.Equal(t, tc.want, hasUnknownKey(err, tc.kid, tc.keys), "err: %v", err)
 		})
 	}
+}
+
+func TestVisa_FailingJKUBacksOff(t *testing.T) {
+	priv, pub := newKidKey(t, "key-1")
+	srv := newRotatingJWKS(t, pub)
+	srv.setFail(true)
+	v := newRotationValidator(t, 10, srv)
+	passport := []string{
+		rotVisa(t, priv, srv.URL, "key-1", "EGAD1", time.Now().Add(time.Hour)),
+		rotVisa(t, priv, srv.URL, "key-1", "EGAD2", time.Now().Add(time.Hour)),
+		rotVisa(t, priv, srv.URL, "key-1", "EGAD3", time.Now().Add(time.Hour)),
+	}
+
+	// One failed fetch covers the rest of the passport...
+	result := process(t, v, passport...)
+	assert.Empty(t, result.Datasets)
+	assert.True(t, result.KeyLookupFailed, "a skipped fetch must still keep the result out of the caches")
+	assert.EqualValues(t, 1, srv.hits.Load(), "visas sharing a failing jku should not each fetch it")
+
+	// ...and the next request, until the back-off ends.
+	result = process(t, v, passport...)
+	assert.Empty(t, result.Datasets)
+	assert.True(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 1, srv.hits.Load(), "a failing jku should not be fetched again within the back-off")
+
+	srv.setFail(false)
+	expireRefreshInterval(v)
+	result = process(t, v, passport...)
+	assert.ElementsMatch(t, []string{"EGAD1", "EGAD2", "EGAD3"}, result.Datasets)
+	assert.False(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 2, srv.hits.Load())
 }
 
 func TestVisa_RefetchRespectsMaxJWKSPerRequest(t *testing.T) {
