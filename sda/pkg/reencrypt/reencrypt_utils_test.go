@@ -6,7 +6,6 @@ import (
 	"net"
 	"testing"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
 	"google.golang.org/grpc"
 )
 
@@ -45,7 +44,7 @@ func TestCallReencryptHeader(t *testing.T) {
 		t.Fatalf("failed to parse port: %v", err)
 	}
 
-	grpcConf := config.Grpc{
+	grpcConf := Config{
 		Host:    host,
 		Port:    port,
 		Timeout: 2,
