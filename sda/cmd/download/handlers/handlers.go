@@ -10,7 +10,7 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/cmd/download/reencrypt"
 	"github.com/neicnordic/sensitive-data-archive/cmd/download/visa"
 	"github.com/neicnordic/sensitive-data-archive/internal/audit"
-	storage "github.com/neicnordic/sensitive-data-archive/internal/storage/v2"
+	storage "github.com/neicnordic/sensitive-data-archive/pkg/storage/v2"
 )
 
 // Handlers holds the dependencies for HTTP handlers.

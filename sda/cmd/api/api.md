@@ -512,7 +512,7 @@ storage:
   inbox:
     ${STORAGE_IMPLEMENTATION}:
 ```
-For more details on available configuration see [storage/v2 README.md](../../internal/storage/v2/README.md)
+For more details on available configuration see [storage/v2 README.md](https://github.com/neicnordic/sensitive-data-archive/blob/main/sda/pkg/storage/v2/README.md)
 
 ## Audit log
 Every request to an endpoint behind authentication writes one audit event to stdout, whatever the log level, including requests that fail authentication or authorization. The event is a JSON object on its own line, with the same schema as the download service, and can be told apart from the application log by `"type":"audit"`:

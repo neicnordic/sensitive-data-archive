@@ -18,9 +18,9 @@ import (
 	"github.com/neicnordic/crypt4gh/streaming"
 	"github.com/neicnordic/sensitive-data-archive/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/internal/schema"
-	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2/storageerrors"
 	"github.com/neicnordic/sensitive-data-archive/mocks"
 	brokerv2 "github.com/neicnordic/sensitive-data-archive/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )

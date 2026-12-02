@@ -18,9 +18,9 @@ import (
 	ingestconf "github.com/neicnordic/sensitive-data-archive/cmd/ingest/config"
 	"github.com/neicnordic/sensitive-data-archive/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/internal/inboxpath"
-	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2/storageerrors"
 	"github.com/neicnordic/sensitive-data-archive/mocks"
 	broker "github.com/neicnordic/sensitive-data-archive/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/mock"
 
