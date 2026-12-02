@@ -1,7 +1,7 @@
 # Storage v2
 
 > **_NOTE:_**  The content of the storage/v2 package is copied from the "sda" implementation
-> at [storage v2](../../../../sda/internal/storage/v2) just with deletion of the writer
+> at [storage v2](../../../../sda/pkg/storage/v2) just with deletion of the writer
 
 The storage v2 package is responsible for the interfacing to a storage implementation, the supported storage
 implementations are posix, and s3.
