@@ -46,7 +46,7 @@ type Logger interface {
 	Log(ctx context.Context, event Event)
 }
 
-// NoopLogger discards all audit events. Used when audit logging is not required.
+// NoopLogger discards all audit events. Used when audit logging is turned off.
 type NoopLogger struct{}
 
 func (NoopLogger) Log(context.Context, Event) {}

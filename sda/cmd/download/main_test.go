@@ -32,6 +32,7 @@ func TestValidateProductionConfig_AllValid(t *testing.T) {
 		HMACSecret:     "some-secret",
 		GRPCClientCert: "/path/to/cert",
 		GRPCClientKey:  "/path/to/key",
+		AuditRequired:  true,
 	})
 	require.NoError(t, err)
 }
@@ -42,6 +43,7 @@ func TestValidateProductionConfig_AllowAllDataBlocked(t *testing.T) {
 		HMACSecret:     "some-secret",
 		GRPCClientCert: "/path/to/cert",
 		GRPCClientKey:  "/path/to/key",
+		AuditRequired:  true,
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "allow-all-data")
@@ -53,6 +55,7 @@ func TestValidateProductionConfig_EmptyHMACSecret(t *testing.T) {
 		HMACSecret:     "",
 		GRPCClientCert: "/path/to/cert",
 		GRPCClientKey:  "/path/to/key",
+		AuditRequired:  true,
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "pagination.hmac-secret")
@@ -64,6 +67,7 @@ func TestValidateProductionConfig_MissingGRPCCert(t *testing.T) {
 		HMACSecret:     "some-secret",
 		GRPCClientCert: "",
 		GRPCClientKey:  "/path/to/key",
+		AuditRequired:  true,
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "grpc.client-cert")
@@ -75,7 +79,20 @@ func TestValidateProductionConfig_MissingGRPCKey(t *testing.T) {
 		HMACSecret:     "some-secret",
 		GRPCClientCert: "/path/to/cert",
 		GRPCClientKey:  "",
+		AuditRequired:  true,
 	})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "grpc.client-cert")
+}
+
+func TestValidateProductionConfig_AuditOff(t *testing.T) {
+	err := validateProductionConfig(productionConfig{
+		AllowAllData:   false,
+		HMACSecret:     "some-secret",
+		GRPCClientCert: "/path/to/cert",
+		GRPCClientKey:  "/path/to/key",
+		AuditRequired:  false,
+	})
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "audit.required")
 }
