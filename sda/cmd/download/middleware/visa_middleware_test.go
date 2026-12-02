@@ -164,7 +164,7 @@ func TestTokenMiddleware_VisaKeyLookupFailureNotCached(t *testing.T) {
 			jwksFails bool
 			wantHits  int32
 		}{
-			// Request 1 fetches and refetches; request 2's refetch is rate limited.
+			// Request 1 fetches the JWKS once; request 2 refetches it.
 			{name: "kid not in JWKS", wantHits: 2},
 			// Request 2 backs off from the jku that just failed.
 			{name: "JWKS unreachable", jwksFails: true, wantHits: 1},
