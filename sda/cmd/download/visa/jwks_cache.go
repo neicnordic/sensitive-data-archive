@@ -33,11 +33,17 @@ type JWKSCache struct {
 	httpClient *http.Client
 	mu         sync.RWMutex
 
-	refreshMu   sync.Mutex
-	lastRefresh map[string]time.Time // per normalized JKU, guarded by refreshMu
+	refreshMu sync.Mutex
+	refreshes map[string]*jkuRefresh // per normalized JKU, guarded by refreshMu
 
 	failMu      sync.Mutex
 	lastFailure map[string]time.Time // per normalized JKU, guarded by failMu
+}
+
+// jkuRefresh serializes the refetches of one JKU.
+type jkuRefresh struct {
+	mu   sync.Mutex // held across a refetch, so concurrent callers share it
+	last time.Time  // last refetch attempt, guarded by mu
 }
 
 // NewJWKSCache creates a new JWKS cache with the given trusted issuers.
@@ -55,7 +61,7 @@ func NewJWKSCache(trusted []TrustedIssuer, cacheTTL time.Duration) (*JWKSCache, 
 		trusted:     trusted,
 		cache:       cache,
 		cacheTTL:    cacheTTL,
-		lastRefresh: make(map[string]time.Time),
+		refreshes:   make(map[string]*jkuRefresh),
 		lastFailure: make(map[string]time.Time),
 		httpClient: &http.Client{
 			Timeout: httpClientTimeout,
@@ -84,8 +90,8 @@ func (jc *JWKSCache) GetKeySet(issuer, jkuURL string, jkuTracker map[string]bool
 
 // RefreshKeySet refetches the JWKS for the given issuer+JKU pair, skipping the
 // cache, at most once per jwksMinRefreshInterval per JKU; a failed fetch counts.
-// When rate limited it behaves like GetKeySet. Concurrent callers wait for an
-// in-flight refetch instead of starting another.
+// When rate limited it behaves like GetKeySet. Concurrent callers for the same
+// JKU wait for an in-flight refetch instead of starting another.
 func (jc *JWKSCache) RefreshKeySet(issuer, jkuURL string, jkuTracker map[string]bool, maxJKU int) (jwk.Set, error) {
 	return jc.keySet(issuer, jkuURL, jkuTracker, maxJKU, true)
 }
@@ -98,11 +104,13 @@ func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, m
 
 	normalizedJKU := NormalizeURL(jkuURL)
 
+	var r *jkuRefresh
 	if refresh {
-		jc.refreshMu.Lock()
-		defer jc.refreshMu.Unlock()
+		r = jc.refreshState(normalizedJKU)
+		r.mu.Lock()
+		defer r.mu.Unlock()
 
-		refresh = time.Since(jc.lastRefresh[normalizedJKU]) >= jwksMinRefreshInterval
+		refresh = time.Since(r.last) >= jwksMinRefreshInterval
 	}
 
 	// Check cache
@@ -133,7 +141,7 @@ func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, m
 
 	if refresh {
 		// Set before fetching so a failing endpoint is rate-limited too.
-		jc.lastRefresh[normalizedJKU] = time.Now()
+		r.last = time.Now()
 	}
 
 	// Fetch JWKS
@@ -149,10 +157,25 @@ func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, m
 	// Cache the result
 	jc.cache.SetWithTTL(normalizedJKU, keySet, 1, jc.cacheTTL)
 	// ristretto applies sets asynchronously; make the keys visible to the next
-	// lookup, including callers waiting on refreshMu.
+	// lookup, including callers waiting on this JKU's refetch.
 	jc.cache.Wait()
 
 	return keySet, nil
+}
+
+// refreshState returns the refetch state of jku. The trusted list bounds the
+// number of JKUs.
+func (jc *JWKSCache) refreshState(jku string) *jkuRefresh {
+	jc.refreshMu.Lock()
+	defer jc.refreshMu.Unlock()
+
+	r, ok := jc.refreshes[jku]
+	if !ok {
+		r = &jkuRefresh{}
+		jc.refreshes[jku] = r
+	}
+
+	return r
 }
 
 // failedRecently reports whether a fetch of jku failed less than

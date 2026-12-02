@@ -28,10 +28,11 @@ const rotIssuer = "https://visa-issuer.example"
 // rotatingJWKS serves a mutable JWKS and counts fetches.
 type rotatingJWKS struct {
 	*httptest.Server
-	mu   sync.Mutex
-	keys jwk.Set
-	fail bool
-	hits atomic.Int32
+	mu    sync.Mutex
+	keys  jwk.Set
+	fail  bool
+	stall chan struct{} // if set, fetches wait until it is closed
+	hits  atomic.Int32
 }
 
 func newRotatingJWKS(t *testing.T, keys ...jwk.Key) *rotatingJWKS {
@@ -43,6 +44,12 @@ func newRotatingJWKS(t *testing.T, keys ...jwk.Key) *rotatingJWKS {
 	}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		s.hits.Add(1)
+		s.mu.Lock()
+		stall := s.stall
+		s.mu.Unlock()
+		if stall != nil {
+			<-stall
+		}
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		if s.fail {
@@ -63,6 +70,16 @@ func (s *rotatingJWKS) addKey(t *testing.T, k jwk.Key) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	require.NoError(t, s.keys.AddKey(k))
+}
+
+// stallFetches makes fetches hang until release is called.
+func (s *rotatingJWKS) stallFetches() (release func()) {
+	stall := make(chan struct{})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.stall = stall
+
+	return sync.OnceFunc(func() { close(stall) })
 }
 
 func (s *rotatingJWKS) setFail(fail bool) {
@@ -118,7 +135,7 @@ func process(t *testing.T, v *Validator, passport ...string) *VisaResult {
 // failed fetch, as if jwksMinRefreshInterval had passed.
 func expireRefreshInterval(v *Validator) {
 	v.jwksCache.refreshMu.Lock()
-	clear(v.jwksCache.lastRefresh)
+	clear(v.jwksCache.refreshes)
 	v.jwksCache.refreshMu.Unlock()
 	v.jwksCache.failMu.Lock()
 	clear(v.jwksCache.lastFailure)
@@ -458,4 +475,39 @@ func TestVisa_ConcurrentUnknownKidShareOneRefetch(t *testing.T) {
 		assert.False(t, results[i].KeyLookupFailed, "request %d", i)
 	}
 	assert.EqualValues(t, 2, srv.hits.Load(), "concurrent unknown kids should share one refetch")
+}
+
+func TestVisa_HangingRefetchDoesNotBlockOtherJKUs(t *testing.T) {
+	privA, pubA := newKidKey(t, "a-1")
+	privA2, _ := newKidKey(t, "a-2")
+	privB, pubB := newKidKey(t, "b-1")
+	privB2, pubB2 := newKidKey(t, "b-2")
+	srvA := newRotatingJWKS(t, pubA)
+	srvB := newRotatingJWKS(t, pubB)
+	v := newRotationValidator(t, 10, srvA, srvB)
+
+	require.Len(t, process(t, v, rotVisa(t, privA, srvA.URL, "a-1", "EGAD1", time.Now().Add(time.Hour))).Datasets, 1)
+	require.Len(t, process(t, v, rotVisa(t, privB, srvB.URL, "b-1", "EGAD1", time.Now().Add(time.Hour))).Datasets, 1)
+
+	// A visa with an unknown kid starts a refetch of A's JWKS, which hangs.
+	release := srvA.stallFetches()
+	t.Cleanup(release)
+	visaA2 := rotVisa(t, privA2, srvA.URL, "a-2", "EGAD2", time.Now().Add(time.Hour))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = v.processVisas(context.Background(), Identity{Issuer: rotIssuer, Subject: "user-123"}, []string{visaA2})
+	}()
+	require.Eventually(t, func() bool { return srvA.hits.Load() == 2 }, 5*time.Second, 10*time.Millisecond)
+
+	// B rotates too; its refetch does not wait for A's.
+	srvB.addKey(t, pubB2)
+	visaB2 := rotVisa(t, privB2, srvB.URL, "b-2", "EGAD2", time.Now().Add(time.Hour))
+	start := time.Now()
+	result := process(t, v, visaB2)
+	assert.Less(t, time.Since(start), 2*time.Second, "a hanging JWKS fetch for one jku must not block another")
+	assert.Equal(t, []string{"EGAD2"}, result.Datasets)
+
+	release()
+	<-done
 }
