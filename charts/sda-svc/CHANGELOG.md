@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- `global.downloadV2.audit.required` defaults to `true`, so download v2 writes audit events unless it is set to `false`; with `global.environment: production`, `false` stops the service from starting
+
 ## [5.1.0] - 2026-11-03
 
 ### Added

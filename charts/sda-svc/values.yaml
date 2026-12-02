@@ -424,8 +424,8 @@ global:
       hmacSecret: ""
 
     audit:
-      # @param global.downloadV2.audit.required require a real audit logger (fail startup if noop would be used)
-      required: false
+      # @param global.downloadV2.audit.required turn on download audit events, written to stdout (false turns them off and is refused when global.environment is production)
+      required: true
 
   oidc:
     provider:  "https://login.elixir-czech.org/oidc/"
