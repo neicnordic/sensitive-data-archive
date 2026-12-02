@@ -239,6 +239,19 @@ func TestVisa_ColdJWKSFetchFailureIsFlagged(t *testing.T) {
 	assert.True(t, result.KeyLookupFailed)
 }
 
+func TestVisa_UnknownKidAfterColdFetchDoesNotRefetch(t *testing.T) {
+	_, pub1 := newKidKey(t, "key-1")
+	priv2, _ := newKidKey(t, "key-2")
+	srv := newRotatingJWKS(t, pub1)
+	v := newRotationValidator(t, 10, srv)
+
+	// The JWKS fetched for this request is current, so a refetch would not help.
+	result := process(t, v, rotVisa(t, priv2, srv.URL, "key-2", "EGAD1", time.Now().Add(time.Hour)))
+	assert.Empty(t, result.Datasets)
+	assert.True(t, result.KeyLookupFailed)
+	assert.EqualValues(t, 1, srv.hits.Load())
+}
+
 func TestVisa_EmptyCachedJWKSRefetches(t *testing.T) {
 	priv, pub := newKidKey(t, "key-1")
 	srv := newRotatingJWKS(t)

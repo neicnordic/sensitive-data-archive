@@ -104,6 +104,9 @@ func (jc *JWKSCache) keySet(issuer, jkuURL string, jkuTracker map[string]bool, m
 
 	normalizedJKU := NormalizeURL(jkuURL)
 
+	// A JKU fetched earlier in this request is current already.
+	refresh = refresh && !jkuTracker[normalizedJKU]
+
 	var r *jkuRefresh
 	if refresh {
 		r = jc.refreshState(normalizedJKU)
