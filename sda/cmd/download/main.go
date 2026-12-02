@@ -106,6 +106,7 @@ func run() error {
 			HMACSecret:     config.PaginationHMACSecret(),
 			GRPCClientCert: config.GRPCClientCert(),
 			GRPCClientKey:  config.GRPCClientKey(),
+			AuditRequired:  config.AuditRequired(),
 		})
 		if err != nil {
 			return err
@@ -117,6 +118,7 @@ func run() error {
 	if config.AuditRequired() {
 		auditLogger = audit.NewStdoutLogger()
 	} else {
+		slog.Warn("Audit logging is off (audit.required is false): downloads are not recorded")
 		auditLogger = audit.NoopLogger{}
 	}
 
@@ -342,6 +344,7 @@ type productionConfig struct {
 	HMACSecret     string
 	GRPCClientCert string
 	GRPCClientKey  string
+	AuditRequired  bool
 }
 
 // validatePermissionModel checks that the permission model is valid and
@@ -374,6 +377,10 @@ func validateProductionConfig(cfg productionConfig) error {
 
 	if cfg.GRPCClientCert == "" || cfg.GRPCClientKey == "" {
 		return errors.New("grpc.client-cert and grpc.client-key are required in production")
+	}
+
+	if !cfg.AuditRequired {
+		return errors.New("audit.required must be true in production (downloads would not be recorded)")
 	}
 
 	return nil

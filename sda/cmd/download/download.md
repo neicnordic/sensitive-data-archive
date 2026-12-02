@@ -941,9 +941,9 @@ README for how the chart handles secret values.
 
 ### Audit
 
-| Variable         | Config Key       | Description                               | Default |
-|------------------|------------------|-------------------------------------------|---------|
-| `AUDIT_REQUIRED` | `audit.required` | Require a real audit logger (fail if noop) | `false` |
+| Variable         | Config Key       | Description                                                                                                                                      | Default |
+|------------------|------------------|--------------------------------------------------------------------------------------------------------------------------------------------------|---------|
+| `AUDIT_REQUIRED` | `audit.required` | Write an audit event for each download to stdout. `false` turns audit logging off and logs a warning at startup; it is not allowed in production | `true`  |
 
 ### Application Environment
 

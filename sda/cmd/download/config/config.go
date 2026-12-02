@@ -665,7 +665,7 @@ func init() {
 		&config.Flag{
 			Name: "audit.required",
 			RegisterFunc: func(flagSet *pflag.FlagSet, flagName string) {
-				flagSet.Bool(flagName, false, "Require a real audit logger (fail startup if noop)")
+				flagSet.Bool(flagName, true, "Write an audit event for each download to stdout (false turns audit logging off; not allowed in production)")
 			},
 			Required: false,
 			AssignFunc: func(flagName string) {
@@ -959,7 +959,7 @@ func Environment() string {
 	return appEnvironment
 }
 
-// AuditRequired returns whether audit logging is required.
+// AuditRequired returns whether audit logging is on.
 func AuditRequired() bool {
 	return auditRequired
 }
