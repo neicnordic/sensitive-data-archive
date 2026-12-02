@@ -26,10 +26,10 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/internal/audit"
 	"github.com/neicnordic/sensitive-data-archive/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/internal/helper"
-	"github.com/neicnordic/sensitive-data-archive/internal/reencrypt"
 	"github.com/neicnordic/sensitive-data-archive/internal/schema"
 	broker "github.com/neicnordic/sensitive-data-archive/pkg/broker/v2"
 	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/pkg/reencrypt"
 	"go.opentelemetry.io/otel/attribute"
 	oteltrace "go.opentelemetry.io/otel/trace"
 )

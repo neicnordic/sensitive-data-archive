@@ -5,18 +5,24 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
 	log "github.com/sirupsen/logrus"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 )
 
+// Config contains the connection settings for the re-encryption service.
+type Config struct {
+	Host        string
+	Port        int
+	Timeout     int // Request timeout in seconds.
+	ClientCreds credentials.TransportCredentials
+}
+
 // CallReencryptHeader re-encrypts the header of a file using the public key
-// provided and returns the new header. The function uses gRPC to
-// communicate with the re-encrypt service and handles TLS configuration
-// if needed. The function also handles the case where the CA certificate
-// is provided for secure communication.
-func CallReencryptHeader(oldHeader []byte, c4ghPubKey string, grpcConf config.Grpc) ([]byte, error) {
+// provided and returns the new header. It uses the supplied gRPC transport
+// credentials, or an insecure connection if no credentials are supplied.
+func CallReencryptHeader(oldHeader []byte, c4ghPubKey string, grpcConf Config) ([]byte, error) {
 	var opts []grpc.DialOption
 	switch {
 	case grpcConf.ClientCreds != nil:
