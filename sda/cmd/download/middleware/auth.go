@@ -663,7 +663,7 @@ func TokenMiddleware(db DatasetLookup, visaValidator *visa.Validator, auditLogge
 		// Populate visa datasets
 		var visaMinExpiry *time.Time
 		if needsVisa {
-			datasets, minExp, visaErr := processVisas(c.Request.Context(), visaValidator, authCtx, rawToken)
+			visaResult, minExp, visaErr := processVisas(c.Request.Context(), visaValidator, authCtx, rawToken)
 			if visaErr != nil {
 				log.Warnf("visa processing failed: %v", visaErr)
 				if permModel == "visa" {
@@ -681,8 +681,11 @@ func TokenMiddleware(db DatasetLookup, visaValidator *visa.Validator, auditLogge
 				// Combined mode: continue with ownership only, but don't cache
 				skipCache = true
 			} else {
-				authCtx.VisaDatasets = datasets
+				authCtx.VisaDatasets = visaResult.Datasets
 				visaMinExpiry = minExp
+				// A visa whose key lookup failed may verify on the next request
+				// (key rotation, JWKS outage), so don't pin the result in a session.
+				skipCache = skipCache || visaResult.KeyLookupFailed
 			}
 		}
 
@@ -810,9 +813,9 @@ func mergeDatasets(a, b []string) []string {
 	return result
 }
 
-// processVisas calls the visa validator and extracts datasets and the earliest visa expiry.
-// Returns (datasets, minExpiry, error). minExpiry is nil if no accepted visas had an expiry.
-func processVisas(ctx context.Context, vv *visa.Validator, authCtx AuthContext, rawToken string) ([]string, *time.Time, error) {
+// processVisas calls the visa validator and extracts the earliest visa expiry.
+// minExp is nil if no accepted visas had an expiry.
+func processVisas(ctx context.Context, vv *visa.Validator, authCtx AuthContext, rawToken string) (*visa.VisaResult, *time.Time, error) {
 	identity := visa.Identity{Issuer: authCtx.Issuer, Subject: authCtx.Subject}
 
 	visaResult, err := vv.GetVisaDatasets(ctx, identity, rawToken, authCtx.AuthSource)
@@ -821,7 +824,7 @@ func processVisas(ctx context.Context, vv *visa.Validator, authCtx AuthContext, 
 	}
 
 	if visaResult == nil {
-		return nil, nil, nil
+		return &visa.VisaResult{}, nil, nil
 	}
 
 	for _, w := range visaResult.Warnings {
@@ -833,7 +836,7 @@ func processVisas(ctx context.Context, vv *visa.Validator, authCtx AuthContext, 
 		minExp = &visaResult.MinExpiry
 	}
 
-	return visaResult.Datasets, minExp, nil
+	return visaResult, minExp, nil
 }
 
 // sha256Hex returns the hex-encoded SHA-256 hash of a string.

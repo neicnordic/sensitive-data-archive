@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dgraph-io/ristretto"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/lestrrat-go/jwx/v4/jwt"
 	log "github.com/sirupsen/logrus"
@@ -80,6 +81,11 @@ type VisaResult struct {
 	Datasets  []string  // Datasets granted by valid visas
 	MinExpiry time.Time // Earliest visa expiry (for cache TTL bounding)
 	Warnings  []string  // Non-fatal issues (logged, not returned to client)
+	// KeyLookupFailed is set when a visa was dropped because its signing key could
+	// not be looked up (JWKS fetch failed or was over the per-request limit, or
+	// kid unknown after a refetch).
+	// Such a result should not be cached: the visa may verify on a later request.
+	KeyLookupFailed bool
 }
 
 // GetVisaDatasets retrieves and validates visas, returning granted dataset IDs.
@@ -200,6 +206,9 @@ func (v *Validator) processVisas(ctx context.Context, identity Identity, passpor
 		datasets, expiry, err := v.validateSingleVisa(ctx, identity, visaJWT, jkuTracker, identities)
 		if err != nil {
 			log.Debugf("visa %d rejected: %v", i, err)
+			if errors.Is(err, errKeyLookup) {
+				result.KeyLookupFailed = true
+			}
 
 			continue
 		}
@@ -296,12 +305,19 @@ func (v *Validator) validateSingleVisa(ctx context.Context, identity Identity, v
 		return nil, zeroTime, fmt.Errorf("failed to get JWKS: %w", err)
 	}
 
-	// 4. Verify visa signature
-	verified, err := jwt.Parse([]byte(visaJWT),
-		jwt.WithKeySet(keySet, jws.WithInferAlgorithmFromKey(true), jws.WithRequireKid(false)),
-		jwt.WithAcceptableSkew(v.config.ClockSkew),
-		jwt.WithValidate(true),
-	)
+	// 4. Verify visa signature. If the visa's kid is not in the JWKS (e.g. after
+	// issuer key rotation), refetch the JWKS (rate-limited) and verify once more.
+	verified, err := v.verifyVisa(visaJWT, keySet)
+	if kid, _ := sigs[0].ProtectedHeaders().KeyID(); hasUnknownKey(err, kid, keySet) {
+		keySet, err = v.jwksCache.RefreshKeySet(visaIssuer, jkuURL, jkuTracker, v.config.MaxJWKSPerReq)
+		if err != nil {
+			return nil, zeroTime, fmt.Errorf("failed to refresh JWKS: %w", err)
+		}
+		verified, err = v.verifyVisa(visaJWT, keySet)
+		if hasUnknownKey(err, kid, keySet) {
+			return nil, zeroTime, fmt.Errorf("%w: kid %q not in JWKS (iss=%s, jku=%s)", errKeyLookup, kid, visaIssuer, jkuURL)
+		}
+	}
 	if err != nil { // nolint:nestif
 		jwtAlg, ok := sigs[0].ProtectedHeaders().Algorithm()
 		if !ok {
@@ -374,6 +390,28 @@ func (v *Validator) validateSingleVisa(ctx context.Context, identity Identity, v
 	expireTime, _ := verified.Expiration()
 
 	return []string{datasetID}, expireTime, nil
+}
+
+// verifyVisa verifies the visa signature against keySet and validates its claims.
+func (v *Validator) verifyVisa(visaJWT string, keySet jwk.Set) (jwt.Token, error) {
+	return jwt.Parse([]byte(visaJWT),
+		jwt.WithKeySet(keySet, jws.WithInferAlgorithmFromKey(true), jws.WithRequireKid(false)),
+		jwt.WithAcceptableSkew(v.config.ClockSkew),
+		jwt.WithValidate(true),
+	)
+}
+
+// hasUnknownKey reports whether err means no key verified the signature because
+// the visa's kid is not in keySet, e.g. after issuer key rotation, including a
+// rotation to another key type or into an empty set. A visa without kid counts
+// as unknown. Other failures (claims, bad signature with a known kid) return false.
+func hasUnknownKey(err error, kid string, keySet jwk.Set) bool {
+	if !errors.Is(err, jws.VerifyError()) {
+		return false
+	}
+	_, found := keySet.LookupKeyID(kid)
+
+	return !found
 }
 
 // checkIdentityBinding enforces the configured identity binding mode.
