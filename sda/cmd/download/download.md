@@ -955,6 +955,7 @@ Production safety guards enforce:
 - `jwt.allow-all-data` must be `false`
 - `pagination.hmac-secret` must be configured
 - `grpc.client-cert` and `grpc.client-key` must be configured
+- `audit.required` must be `true`
 
 ### Observability
 The download service initializes the observability package, for configuration options and additional details see
