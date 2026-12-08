@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"strings"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 )
 
 const getReVerificationDataFromFileIDQuery = "getReVerificationDataFromFileID"

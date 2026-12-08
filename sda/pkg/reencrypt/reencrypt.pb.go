@@ -139,7 +139,7 @@ const file_pkg_reencrypt_reencrypt_proto_rawDesc = "" +
 	"\x11ReencryptResponse\x12\x16\n" +
 	"\x06header\x18\x01 \x01(\fR\x06header2[\n" +
 	"\tReencrypt\x12N\n" +
-	"\x0fReencryptHeader\x12\x1b.reencrypt.ReencryptRequest\x1a\x1c.reencrypt.ReencryptResponse\"\x00B<Z:github.com/neicnordic/sensitive-data-archive/pkg/reencryptb\x06proto3"
+	"\x0fReencryptHeader\x12\x1b.reencrypt.ReencryptRequest\x1a\x1c.reencrypt.ReencryptResponse\"\x00BCZAgithub.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencryptb\x06proto3"
 
 var (
 	file_pkg_reencrypt_reencrypt_proto_rawDescOnce sync.Once

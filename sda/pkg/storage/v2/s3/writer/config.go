@@ -18,9 +18,9 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/c2h5oh/datasize"
 	"github.com/go-viper/mapstructure/v2"
-	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/locationbroker"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/locationbroker"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws" // nolint: staticcheck

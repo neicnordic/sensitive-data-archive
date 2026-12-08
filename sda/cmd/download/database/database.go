@@ -13,7 +13,7 @@ import (
 
 	"github.com/XSAM/otelsql"
 	"github.com/lib/pq"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config"
 	log "github.com/sirupsen/logrus"
 	"go.opentelemetry.io/otel/metric"
 	semconv "go.opentelemetry.io/otel/semconv/v1.26.0"

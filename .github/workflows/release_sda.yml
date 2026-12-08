@@ -39,8 +39,24 @@ jobs:
           set -euo pipefail
           
           # Validate target version format
-          if ! [[ "$TARGET_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$ ]]; then
-            echo "$TARGET_VERSION: Version must match MAJOR.MINOR.PATCH[-suffix]"
+          if ! [[ "$TARGET_VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$ ]]; then
+            echo "$TARGET_VERSION: Version must match semantic version MAJOR.MINOR.PATCH[-suffix]"
+            exit 1
+          fi
+
+          if [[ "$TARGET_VERSION" == *-* ]]; then
+            IFS=. read -r -a PRERELEASE_PARTS <<< "${TARGET_VERSION#*-}"
+            for PART in "${PRERELEASE_PARTS[@]}"; do
+              if [[ "$PART" =~ ^0[0-9]+$ ]]; then
+                echo "$TARGET_VERSION: Numeric prerelease identifiers cannot have leading zeroes"
+                exit 1
+              fi
+            done
+          fi
+
+          MODULE_PATH=$(awk '$1 == "module" { print $2 }' sda/go.mod)
+          if [[ "$MODULE_PATH" != "github.com/neicnordic/sensitive-data-archive/sda/v${TARGET_VERSION%%.*}" ]]; then
+            echo "SDA module path $MODULE_PATH does not match release major version ${TARGET_VERSION%%.*}"
             exit 1
           fi
 
@@ -99,7 +115,8 @@ jobs:
           set -euo pipefail
           
           git tag "v${TARGET_VERSION}"
-          git push origin "v${TARGET_VERSION}"
+          git tag "sda/v${TARGET_VERSION}"
+          git push --atomic origin "refs/tags/v${TARGET_VERSION}" "refs/tags/sda/v${TARGET_VERSION}"
 
 
       - name: Extract release notes

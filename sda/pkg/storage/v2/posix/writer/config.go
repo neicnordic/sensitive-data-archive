@@ -7,7 +7,7 @@ import (
 
 	"github.com/c2h5oh/datasize"
 	"github.com/go-viper/mapstructure/v2"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/locationbroker"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/locationbroker"
 	"github.com/spf13/viper"
 )
 

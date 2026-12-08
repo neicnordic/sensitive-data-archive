@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neicnordic/sensitive-data-archive/pkg/broker/v2/rabbitmq"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2/rabbitmq"
 	"github.com/stretchr/testify/require"
 )
 

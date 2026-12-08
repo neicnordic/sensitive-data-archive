@@ -6,9 +6,9 @@ import (
 	"io"
 	"strings"
 
-	posixreader "github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/posix/reader"
-	s3reader "github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/s3/reader"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
+	posixreader "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/posix/reader"
+	s3reader "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/s3/reader"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
 )
 
 // Reader defines methods to read files from a backend

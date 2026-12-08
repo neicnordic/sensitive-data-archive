@@ -4,7 +4,7 @@ import (
 	"context"
 	"database/sql"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 )
 
 const (

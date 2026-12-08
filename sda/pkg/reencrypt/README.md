@@ -1,6 +1,6 @@
 # Reencrypt
 
-External Go services can import `github.com/neicnordic/sensitive-data-archive/pkg/reencrypt` for the gRPC service definitions and client helper.
+External Go services can import `github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt` for the gRPC service definitions and client helper.
 
 ```go
 cfg := reencrypt.Config{

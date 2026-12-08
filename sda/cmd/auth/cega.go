@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/config"
 	"golang.org/x/crypto/bcrypt"
 )
 

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/database"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

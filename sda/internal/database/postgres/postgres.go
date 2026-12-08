@@ -8,7 +8,7 @@ import (
 
 	"github.com/XSAM/otelsql"
 	"github.com/lib/pq"
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 	log "github.com/sirupsen/logrus"
 	"go.opentelemetry.io/otel/metric"
 	semconv "go.opentelemetry.io/otel/semconv/v1.21.0"

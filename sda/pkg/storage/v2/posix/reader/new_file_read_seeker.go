@@ -5,7 +5,7 @@ import (
 	"errors"
 	"io"
 
-	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
 	"go.opentelemetry.io/otel/attribute"
 )
 

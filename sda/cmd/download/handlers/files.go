@@ -14,12 +14,12 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/config"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/database"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/middleware"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/streaming"
-	"github.com/neicnordic/sensitive-data-archive/internal/audit"
-	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/middleware"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/streaming"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/audit"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
 	"go.opentelemetry.io/otel/attribute"
 )
 

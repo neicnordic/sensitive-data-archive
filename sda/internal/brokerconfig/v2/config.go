@@ -1,8 +1,8 @@
 package brokerconfig
 
 import (
-	"github.com/neicnordic/sensitive-data-archive/pkg/broker/v2/rabbitmq"
-	"github.com/neicnordic/sensitive-data-archive/pkg/config/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2/rabbitmq"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )

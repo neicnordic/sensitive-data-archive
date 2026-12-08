@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	broker "github.com/neicnordic/sensitive-data-archive/pkg/broker/v2"
+	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
 	amqp "github.com/rabbitmq/amqp091-go"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
