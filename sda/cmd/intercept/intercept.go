@@ -12,11 +12,11 @@ import (
 	"os/signal"
 	"syscall"
 
-	interceptconfig "github.com/neicnordic/sensitive-data-archive/cmd/intercept/config"
-	"github.com/neicnordic/sensitive-data-archive/internal/brokerconfig/v2"
-	broker "github.com/neicnordic/sensitive-data-archive/pkg/broker/v2"
-	"github.com/neicnordic/sensitive-data-archive/pkg/broker/v2/rabbitmq"
-	configv2 "github.com/neicnordic/sensitive-data-archive/pkg/config/v2"
+	interceptconfig "github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/intercept/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/brokerconfig/v2"
+	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2/rabbitmq"
+	configv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
 
 	log "github.com/sirupsen/logrus"
 )

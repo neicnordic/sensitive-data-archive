@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	storage "github.com/neicnordic/sensitive-data-archive/pkg/storage/v2"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/locationbroker"
+	storage "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/locationbroker"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/require"
 )

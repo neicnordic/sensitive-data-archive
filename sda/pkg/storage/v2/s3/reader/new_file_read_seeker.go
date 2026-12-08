@@ -12,7 +12,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
-	observability2 "github.com/neicnordic/sensitive-data-archive/pkg/observability"
+	observability2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
 	log "github.com/sirupsen/logrus"
 	"go.opentelemetry.io/otel/attribute"
 )

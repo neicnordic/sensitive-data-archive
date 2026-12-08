@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/neicnordic/sensitive-data-archive/mocks"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/locationbroker"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/mocks"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/locationbroker"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/suite"

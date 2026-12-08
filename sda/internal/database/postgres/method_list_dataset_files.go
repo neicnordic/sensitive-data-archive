@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 )
 
 const (

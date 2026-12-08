@@ -20,7 +20,7 @@ import (
 
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/minio/minio-go/v6/pkg/signer"
-	"github.com/neicnordic/sensitive-data-archive/internal/helper"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/helper"
 	"github.com/stretchr/testify/assert"
 )
 

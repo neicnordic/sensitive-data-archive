@@ -5,7 +5,7 @@ import (
 	"net"
 	"testing"
 
-	"github.com/neicnordic/sensitive-data-archive/pkg/reencrypt"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"

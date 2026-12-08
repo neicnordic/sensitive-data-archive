@@ -7,9 +7,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/schema"
-	"github.com/neicnordic/sensitive-data-archive/mocks"
-	broker "github.com/neicnordic/sensitive-data-archive/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/mocks"
+	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )

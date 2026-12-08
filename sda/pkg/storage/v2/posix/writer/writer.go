@@ -10,8 +10,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/locationbroker"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/locationbroker"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
 	log "github.com/sirupsen/logrus"
 )
 

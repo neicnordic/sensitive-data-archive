@@ -8,8 +8,8 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/feature/s3/transfermanager"
-	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
 	"go.opentelemetry.io/otel/attribute"
 )
 

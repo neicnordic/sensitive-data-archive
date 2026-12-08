@@ -5,10 +5,10 @@ import (
 	"errors"
 	"io"
 
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/locationbroker"
-	posixwriter "github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/posix/writer"
-	s3writer "github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/s3/writer"
-	"github.com/neicnordic/sensitive-data-archive/pkg/storage/v2/storageerrors"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/locationbroker"
+	posixwriter "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/posix/writer"
+	s3writer "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/s3/writer"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
 )
 
 // Writer defines methods to write or delete files from a backend

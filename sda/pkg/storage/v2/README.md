@@ -3,7 +3,7 @@
 The storage v2 package is responsible for the interfacing to a storage implementation, the supported storage
 implementations are posix, and s3.
 
-External Go services can import `github.com/neicnordic/sensitive-data-archive/pkg/storage/v2`.
+External Go services can import `github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2`.
 
 Reading and writing to the storage is split with a Reader and a Writer.
 The [reader.go](reader.go) supports reading from multiple different storage implementations and

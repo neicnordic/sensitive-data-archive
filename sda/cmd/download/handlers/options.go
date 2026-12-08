@@ -1,11 +1,11 @@
 package handlers
 
 import (
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/database"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/reencrypt"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/visa"
-	"github.com/neicnordic/sensitive-data-archive/internal/audit"
-	storage "github.com/neicnordic/sensitive-data-archive/pkg/storage/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/reencrypt"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/visa"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/audit"
+	storage "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2"
 )
 
 // WithDatabase sets the database for the handlers.
