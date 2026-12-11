@@ -23,16 +23,17 @@ import (
 	"time"
 
 	"github.com/neicnordic/crypt4gh/keys"
-	rotatekeyconfig "github.com/neicnordic/sensitive-data-archive/cmd/rotatekey/config"
-	broker "github.com/neicnordic/sensitive-data-archive/internal/broker/v2"
-	"github.com/neicnordic/sensitive-data-archive/internal/broker/v2/rabbitmq"
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
-	configv2 "github.com/neicnordic/sensitive-data-archive/internal/config/v2"
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
-	"github.com/neicnordic/sensitive-data-archive/internal/database/postgres"
-	"github.com/neicnordic/sensitive-data-archive/internal/reencrypt"
-	"github.com/neicnordic/sensitive-data-archive/internal/schema"
-	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
+	rotatekeyconfig "github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/rotatekey/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/brokerconfig/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database/postgres"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
+	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2/rabbitmq"
+	configv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt"
 	log "github.com/sirupsen/logrus"
 	"go.opentelemetry.io/otel/attribute"
 	"google.golang.org/grpc"
@@ -150,7 +151,7 @@ func run() error {
 		return errors.Join(errors.New("database schema v23 is required"), err)
 	}
 
-	app.broker, err = rabbitmq.NewRabbitMQBroker(ctx)
+	app.broker, err = rabbitmq.NewRabbitMQBroker(ctx, brokerconfig.Config())
 	if err != nil {
 		return fmt.Errorf("failed to initialize mq broker: %v", err)
 	}

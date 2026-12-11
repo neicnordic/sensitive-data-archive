@@ -114,7 +114,7 @@ storage:
   sync:
     ${STORAGE_IMPLEMENTATION}:
 ```
-For more details on available configuration see [storage/v2 README.md](../../internal/storage/v2/README.md)
+For more details on available configuration see [storage/v2 README.md](https://github.com/neicnordic/sensitive-data-archive/blob/main/sda/pkg/storage/v2/README.md)
 
 Sync operates by reading file data from the "archive" backend and replicating it to the "sync" backend for all files associated with a dataset.
 

@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	re "github.com/neicnordic/sensitive-data-archive/internal/reencrypt"
+	re "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt"
 	log "github.com/sirupsen/logrus"
 	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"google.golang.org/grpc"

@@ -17,9 +17,9 @@ import (
 	"github.com/neicnordic/crypt4gh/keys"
 	"github.com/neicnordic/crypt4gh/model/headers"
 	"github.com/neicnordic/crypt4gh/streaming"
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
-	"github.com/neicnordic/sensitive-data-archive/internal/helper"
-	re "github.com/neicnordic/sensitive-data-archive/internal/reencrypt"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/helper"
+	re "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
@@ -432,7 +432,7 @@ func (ts *ReEncryptTests) TestCallReencryptHeader() {
 		}
 	}()
 
-	grpcConf := config.Grpc{
+	grpcConf := re.Config{
 		Host:    "localhost",
 		Port:    50061,
 		Timeout: 30,
@@ -501,7 +501,7 @@ func (ts *ReEncryptTests) TestCallReencryptHeaderTLS() {
 		},
 	)
 
-	grpcConf := config.Grpc{
+	grpcConf := re.Config{
 		ClientCreds: clientCreds,
 		Host:        "localhost",
 		Port:        50062,
@@ -524,7 +524,7 @@ func (ts *ReEncryptTests) TestCallReencryptHeaderTLS() {
 }
 
 func (ts *ReEncryptTests) TestCallReencryptHeader_ConnectionError() {
-	grpcConf := config.Grpc{
+	grpcConf := re.Config{
 		Host:    "locahost",
 		Port:    50063,
 		Timeout: 30,
@@ -548,7 +548,7 @@ func (ts *ReEncryptTests) TestCallReencryptHeader_BadInput() {
 		}
 	}()
 
-	grpcConf := config.Grpc{
+	grpcConf := re.Config{
 		Host:    "localhost",
 		Port:    50064,
 		Timeout: 30,

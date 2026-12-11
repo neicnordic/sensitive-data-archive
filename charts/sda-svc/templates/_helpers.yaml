@@ -433,7 +433,7 @@ Args:
 Render the root-level location_broker.cache_ttl block by picking the first
 non-empty `locationBrokerCacheTTL` from the caller's priority-ordered
 list of backend names. The service reads this key at the config-file root
-via viper (see sda/internal/storage/v2/locationbroker/config.go:15) — not
+via viper (see sda/pkg/storage/v2/locationbroker/config.go:15) — not
 under any storage backend. Emits nothing if no listed backend sets it.
 
 Caller passes a dict:
@@ -580,7 +580,7 @@ emits storage config).
 {{- end -}}
 {{- /* storage-v2 writers (archive, backupArchive, sync.destination) cannot
        mix writer-enabled s3 + writer-enabled posix entries. Runtime returns
-       ErrorMultipleWritersNotSupported (sda/internal/storage/v2/writer.go).
+       ErrorMultipleWritersNotSupported (sda/pkg/storage/v2/writer.go).
        Catch it here so operators see the cause at install time, not first
        message processing. inbox is NOT checked here — see G7 (the chart
        deploys two distinct inbox services that the operator picks via

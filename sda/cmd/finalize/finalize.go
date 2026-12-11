@@ -15,17 +15,18 @@ import (
 	"syscall"
 	"time"
 
-	appconf "github.com/neicnordic/sensitive-data-archive/cmd/finalize/config"
-	brokerv2 "github.com/neicnordic/sensitive-data-archive/internal/broker/v2"
-	"github.com/neicnordic/sensitive-data-archive/internal/broker/v2/rabbitmq"
-	configv2 "github.com/neicnordic/sensitive-data-archive/internal/config/v2"
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
-	"github.com/neicnordic/sensitive-data-archive/internal/database/postgres"
-	"github.com/neicnordic/sensitive-data-archive/internal/schema"
-	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2"
-	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2/locationbroker"
-	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2/storageerrors"
-	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
+	appconf "github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/finalize/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/brokerconfig/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database/postgres"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
+	brokerv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2/rabbitmq"
+	configv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/locationbroker"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
 	"go.opentelemetry.io/otel/attribute"
 
 	log "github.com/sirupsen/logrus"
@@ -88,7 +89,7 @@ func run() error {
 		return errors.Join(errors.New("database schema v23 is required"), err)
 	}
 
-	app.broker, err = rabbitmq.NewRabbitMQBroker(context.Background())
+	app.broker, err = rabbitmq.NewRabbitMQBroker(context.Background(), brokerconfig.Config())
 	if err != nil {
 		return fmt.Errorf("failed to initialize mq broker, due to: %v", err)
 	}

@@ -1,4 +1,4 @@
-module github.com/neicnordic/sensitive-data-archive
+module github.com/neicnordic/sensitive-data-archive/sda/v4
 
 go 1.27.1
 

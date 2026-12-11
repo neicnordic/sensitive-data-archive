@@ -15,18 +15,18 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
 	log "github.com/sirupsen/logrus"
 
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/config"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/database"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/handlers"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/middleware"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/reencrypt"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/visa"
-	"github.com/neicnordic/sensitive-data-archive/internal/audit"
-	internalconfig "github.com/neicnordic/sensitive-data-archive/internal/config/v2"
-	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/handlers"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/middleware"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/reencrypt"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/visa"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/audit"
+	internalconfig "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 )
 

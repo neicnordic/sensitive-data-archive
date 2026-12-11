@@ -7,13 +7,13 @@ import (
 	"unsafe"
 )
 
-//go:linkname permissionModel github.com/neicnordic/sensitive-data-archive/cmd/download/config.permissionModel
+//go:linkname permissionModel github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config.permissionModel
 var permissionModel string
 
-//go:linkname authAllowOpaque github.com/neicnordic/sensitive-data-archive/cmd/download/config.authAllowOpaque
+//go:linkname authAllowOpaque github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config.authAllowOpaque
 var authAllowOpaque bool
 
-//go:linkname oidcIssuer github.com/neicnordic/sensitive-data-archive/cmd/download/config.oidcIssuer
+//go:linkname oidcIssuer github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config.oidcIssuer
 var oidcIssuer string
 
 // Use unsafe to ensure go:linkname is permitted.

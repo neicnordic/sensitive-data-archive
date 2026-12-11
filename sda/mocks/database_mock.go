@@ -3,7 +3,7 @@ package mocks
 import (
 	"context"
 
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 	"github.com/stretchr/testify/mock"
 )
 

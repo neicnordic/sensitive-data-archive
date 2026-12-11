@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/lib/pq"
-	"github.com/neicnordic/sensitive-data-archive/internal/database"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 	log "github.com/sirupsen/logrus"
 
 	"github.com/ory/dockertest/v3"
