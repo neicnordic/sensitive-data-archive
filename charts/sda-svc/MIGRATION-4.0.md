@@ -121,7 +121,7 @@ If you depend on DOA and need multi-endpoint storage, either:
   separately for migrating off DOA
 - Migrate away from DOA before adopting multi-endpoint
 
-DOA is on a deprecation path; this constraint should be temporary.
+DOA should be able to support multiple-endpoints, but the chart might not support it.
 
 ### DOA endpoint URL handling
 
