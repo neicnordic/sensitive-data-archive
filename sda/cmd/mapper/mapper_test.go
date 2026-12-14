@@ -8,11 +8,13 @@ import (
 
 	brokerv2 "github.com/neicnordic/sensitive-data-archive/internal/broker/v2"
 	"github.com/neicnordic/sensitive-data-archive/internal/database"
-	"github.com/neicnordic/sensitive-data-archive/internal/helper"
+	"github.com/neicnordic/sensitive-data-archive/internal/inboxpath"
 	"github.com/neicnordic/sensitive-data-archive/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/mocks"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 )
 
 func TestMapper(t *testing.T) {
@@ -31,12 +33,12 @@ func TestMapper(t *testing.T) {
 		datasetFileRemovalFileNotAssociatedCase,
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			useInboxProject(t, tc.inboxProjectCode, tc.inboxProjectDelimiter)
 			mockWriter, mockDatabase, mockBroker := tc.newMocks(t)
 			v := &mapper{
 				db:          mockDatabase,
 				broker:      mockBroker,
 				inboxWriter: mockWriter,
-				inboxConfig: tc.inboxConfig,
 				schemaPath:  "../../schemas/isolated/",
 			}
 
@@ -55,12 +57,13 @@ func TestMapper(t *testing.T) {
 }
 
 type testCase struct {
-	name          string
-	sourceMessage any
-	newMocks      func(t *testing.T) (*mocks.MockWriter, *mocks.MockDatabase, *mocks.MockBroker)
-	assertMocks   func(*testing.T, *mocks.MockWriter, *mocks.MockDatabase, *mocks.MockBroker)
-	inboxConfig   helper.InboxProjectConfig
-	expectedError error
+	name                  string
+	sourceMessage         any
+	newMocks              func(t *testing.T) (*mocks.MockWriter, *mocks.MockDatabase, *mocks.MockBroker)
+	assertMocks           func(*testing.T, *mocks.MockWriter, *mocks.MockDatabase, *mocks.MockBroker)
+	inboxProjectCode      string
+	inboxProjectDelimiter string
+	expectedError         error
 }
 
 var mappingSuccessCase = testCase{
@@ -145,10 +148,8 @@ var mappingSuccessWithInboxConfigCase = testCase{
 		AccessionIDs:      []string{"file_accession_1", "file_accession_2", "file_accession_3", "file_accession_4", "file_accession_5"},
 		FileDownloadPaths: nil,
 	},
-	inboxConfig: helper.InboxProjectConfig{
-		Code:      "unit-test-project",
-		Delimiter: ".",
-	},
+	inboxProjectCode:      "unit-test-project",
+	inboxProjectDelimiter: ".",
 	newMocks: func(t *testing.T) (*mocks.MockWriter, *mocks.MockDatabase, *mocks.MockBroker) {
 		mockWriter := &mocks.MockWriter{}
 		mockDatabase := &mocks.MockDatabase{}
@@ -598,4 +599,17 @@ var datasetFileRemovalFileNotAssociatedCase = testCase{
 		mockBroker.AssertExpectations(t)
 	},
 	expectedError: nil,
+}
+
+// useInboxProject sets the inbox project layout through inboxpath's own entry point, and puts the
+// stock layout back when the test ends. Empty values select the stock layout.
+func useInboxProject(t *testing.T, code, delimiter string) {
+	t.Helper()
+	t.Cleanup(func() {
+		viper.Reset()
+		require.NoError(t, inboxpath.Load())
+	})
+	viper.Set("inboxpath.project_code", code)
+	viper.Set("inboxpath.project_delimiter", delimiter)
+	require.NoError(t, inboxpath.Load())
 }

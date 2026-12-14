@@ -30,7 +30,7 @@ import (
 	configv2 "github.com/neicnordic/sensitive-data-archive/internal/config/v2"
 	"github.com/neicnordic/sensitive-data-archive/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/internal/database/postgres"
-	"github.com/neicnordic/sensitive-data-archive/internal/helper"
+	"github.com/neicnordic/sensitive-data-archive/internal/inboxpath"
 	"github.com/neicnordic/sensitive-data-archive/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2"
 	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2/locationbroker"
@@ -49,14 +49,13 @@ const cleanupTimeout = 30 * time.Second
 const maxHeaderBytes = 16 << 20
 
 type Ingest struct {
-	ArchiveWriter      storage.Writer
-	BackupWriter       storage.Writer
-	ArchiveReader      storage.Reader
-	ArchiveKeyList     []*[32]byte
-	db                 database.Database
-	InboxReader        storage.Reader
-	InboxProjectConfig helper.InboxProjectConfig
-	Broker             brokerv2.Broker
+	ArchiveWriter  storage.Writer
+	BackupWriter   storage.Writer
+	ArchiveReader  storage.Reader
+	ArchiveKeyList []*[32]byte
+	db             database.Database
+	InboxReader    storage.Reader
+	Broker         brokerv2.Broker
 }
 
 type decryptResult struct {
@@ -98,9 +97,8 @@ func run() error {
 	ctx, startupSpan := observability.StartSpan(ctx, "start up")
 	defer startupSpan.End()
 
-	app.InboxProjectConfig, err = config.LoadInboxProjectConfig()
-	if err != nil {
-		return fmt.Errorf("failed to load inbox project config: %v", err)
+	if err := inboxpath.Load(); err != nil {
+		return fmt.Errorf("failed to load inbox path config: %v", err)
 	}
 
 	app.db, err = postgres.NewPostgresSQLDatabase(ctx)
@@ -370,7 +368,7 @@ func (app *Ingest) ingestFile(ctx context.Context, fileID, filePath, user, archi
 
 		// message.Key is the broker correlation-id, not the submission path; use the trigger's
 		// filePath and resolve it to the physical inbox path before locating it.
-		submissionLocation, err = app.InboxReader.FindFile(ctx, helper.ResolveInboxPath(filePath, user, app.InboxProjectConfig))
+		submissionLocation, err = app.InboxReader.FindFile(ctx, inboxpath.ResolveInboxPath(filePath, user))
 		if err != nil {
 			span.Error("failed to find submission location for file", err)
 
@@ -433,7 +431,7 @@ func (app *Ingest) ingestFile(ctx context.Context, fileID, filePath, user, archi
 		return []func(){app.errorQueue(ctx, message, err.Error()), app.setErrorEvent(ctx, err.Error(), message)}, nil
 	}
 
-	sourceReader, err := app.InboxReader.NewFileReader(ctx, submissionLocation, helper.ResolveInboxPath(filePath, user, app.InboxProjectConfig))
+	sourceReader, err := app.InboxReader.NewFileReader(ctx, submissionLocation, inboxpath.ResolveInboxPath(filePath, user))
 	if err != nil {
 		switch {
 		case errors.Is(err, storageerrors.ErrorFileNotFoundInLocation) ||

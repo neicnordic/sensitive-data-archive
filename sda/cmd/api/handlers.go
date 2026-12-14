@@ -26,7 +26,7 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/internal/audit"
 	broker "github.com/neicnordic/sensitive-data-archive/internal/broker/v2"
 	"github.com/neicnordic/sensitive-data-archive/internal/database"
-	"github.com/neicnordic/sensitive-data-archive/internal/helper"
+	"github.com/neicnordic/sensitive-data-archive/internal/inboxpath"
 	"github.com/neicnordic/sensitive-data-archive/internal/reencrypt"
 	"github.com/neicnordic/sensitive-data-archive/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/pkg/observability"
@@ -703,7 +703,7 @@ func (api *API) deleteFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	filePath = helper.UnanonymizeFilepath(filePath, username)
+	filePath = inboxpath.ResolveInboxPath(filePath, username)
 
 	if err := api.inboxWriter.RemoveFile(ctx, location, filePath); err != nil {
 		span.Error("failed to remove file from inbox", err, slog.String("location", location), slog.String("file_path", filePath))
@@ -785,9 +785,10 @@ func (api *API) downloadFile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	file, err := api.inboxReader.NewFileReader(ctx, location, helper.UnanonymizeFilepath(filePath, submissionUser))
+	inboxPath := inboxpath.ResolveInboxPath(filePath, submissionUser)
+	file, err := api.inboxReader.NewFileReader(ctx, location, inboxPath)
 	if err != nil {
-		span.Error("inbox file not found or failed to read", err, slog.String("file_path", filePath))
+		span.Error("inbox file not found or failed to read", err, slog.String("file_path", inboxPath))
 		writeJSON(w, http.StatusInternalServerError, http.StatusText(http.StatusInternalServerError))
 
 		return

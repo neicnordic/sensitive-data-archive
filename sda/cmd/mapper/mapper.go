@@ -17,11 +17,10 @@ import (
 	mapperconf "github.com/neicnordic/sensitive-data-archive/cmd/mapper/config"
 	broker "github.com/neicnordic/sensitive-data-archive/internal/broker/v2"
 	"github.com/neicnordic/sensitive-data-archive/internal/broker/v2/rabbitmq"
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
 	configv2 "github.com/neicnordic/sensitive-data-archive/internal/config/v2"
 	"github.com/neicnordic/sensitive-data-archive/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/internal/database/postgres"
-	"github.com/neicnordic/sensitive-data-archive/internal/helper"
+	"github.com/neicnordic/sensitive-data-archive/internal/inboxpath"
 	"github.com/neicnordic/sensitive-data-archive/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2"
 	"github.com/neicnordic/sensitive-data-archive/internal/storage/v2/locationbroker"
@@ -34,7 +33,6 @@ type mapper struct {
 	db          database.Database
 	inboxWriter storage.Writer
 	broker      broker.Broker
-	inboxConfig helper.InboxProjectConfig
 	schemaPath  string
 }
 
@@ -70,13 +68,11 @@ func run() error {
 		db:          nil,
 		inboxWriter: nil,
 		broker:      nil,
-		inboxConfig: helper.InboxProjectConfig{},
 		schemaPath:  mapperconf.SchemaPath(),
 	}
 
-	app.inboxConfig, err = config.LoadInboxProjectConfig()
-	if err != nil {
-		return fmt.Errorf("failed to load inbox project config: %v", err)
+	if err := inboxpath.Load(); err != nil {
+		return fmt.Errorf("failed to load inbox path config: %v", err)
 	}
 
 	app.db, err = postgres.NewPostgresSQLDatabase(ctx)
@@ -291,7 +287,7 @@ func (app *mapper) handleMapping(ctx context.Context, message *broker.Message) (
 	}
 
 	for _, fileMappingData := range filesToCleanFromInbox {
-		resolvedSubmissionPath := helper.ResolveInboxPath(fileMappingData.SubmissionFilePath, fileMappingData.User, app.inboxConfig)
+		resolvedSubmissionPath := inboxpath.ResolveInboxPath(fileMappingData.SubmissionFilePath, fileMappingData.User)
 		if err := app.inboxWriter.RemoveFile(ctx, fileMappingData.SubmissionLocation, resolvedSubmissionPath); err != nil {
 			span.Warn("failed to remove file from inbox",
 				slog.String("file-id", fileMappingData.FileID),
