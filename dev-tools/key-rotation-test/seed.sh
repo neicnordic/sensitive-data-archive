@@ -57,7 +57,7 @@ apt-get -o DPkg::Lock::Timeout=60 install -y s3cmd curl jq postgresql-client uti
 # Clean and prepare a temporary storage playground
 TMP_DATA_DIR=/tmp/test-data
 mkdir -p "$TMP_DATA_DIR"
-rm -f "$TMP_DATA_DIR"/*
+rm -f "${TMP_DATA_DIR:?}"/*
 
 
 # Process, encrypt, and upload each file individually

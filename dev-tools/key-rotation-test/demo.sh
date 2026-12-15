@@ -224,7 +224,7 @@ case_3_invalid_rotation_target() {
     # Capture stderr and stdout from the container logs
     LOG_OUTPUT=$(docker compose logs rotatekey 2>&1)
 
-    if echo "$LOG_OUTPUT" | grep -q "missing required flag: target_public_key"; then
+    if grep -q "missing required flag: target_public_key" <<<"$LOG_OUTPUT"; then
         echo -e "\033[1;32mSUCCESS: rotatekey correctly refused to start due to missing configuration.\033[0m"
         echo "Observed fatal log output:"
         echo "$LOG_OUTPUT" | grep "missing required flag: target_public_key" | head -n 5
@@ -822,7 +822,7 @@ case_8_rotate_to_deprecated_key_rejection() {
     echo -e "\nStep 8.7: Verifying background rejection in rotatekey container logs..."
     ROTATE_LOGS=$(docker compose logs --tail=50 rotatekey 2>&1)
 
-    if echo "$ROTATE_LOGS" | grep -q "key deprecated"; then
+    if grep -q "key deprecated" <<<"$ROTATE_LOGS"; then
         echo "✅ SUCCESS: rotatekey service logged fatal rejection: 'key deprecated'"
     else
         echo "❌ FAILURE: Expected log message 'key deprecated' was not found in rotatekey logs!"

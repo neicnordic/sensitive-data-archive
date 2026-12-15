@@ -43,12 +43,12 @@ wait_for_pod() { # wait for a pod with the given label to be ready, with a timeo
 
 echo "=== Step 1: k3d cluster ==="
 # Pre-create a dedicated network with the correct MTU (1400) to avoid TLS timeouts
-if ! docker network ls | grep -q "sda-test-net"; then
+if ! grep -q "sda-test-net" < <(docker network ls); then
     echo "Creating custom Docker network with MTU 1400..."
     docker network create sda-test-net --opt com.docker.network.driver.mtu=1400
 fi
 
-if k3d cluster list 2>/dev/null | grep -q "$CLUSTER_NAME"; then
+if grep -q "$CLUSTER_NAME" < <(k3d cluster list 2>/dev/null); then
     echo "Cluster $CLUSTER_NAME already exists, reusing."
 else
     echo "Creating cluster $CLUSTER_NAME..."
@@ -296,7 +296,7 @@ fi
 # Check the logs of the rotatekey pod for evidence of successful processing
 ROTATE_LOGS=$(kubectl logs -l role=rotatekey --tail=50)
 
-if echo "$ROTATE_LOGS" | grep -q "Successfully set header and key hash"; then
+if grep -q "Successfully set header and key hash" <<<"$ROTATE_LOGS"; then
     echo "  PASS: Key rotation logic completed (Reencrypt + DB Update)."
     pass=$((pass + 1))
 else
@@ -312,7 +312,7 @@ MQ_RESPONSE=$(kubectl run mq-trigger --rm -i --restart=Never --image=curlimages/
   -H "content-type:application/json" \
   -d '{"count":1,"ackmode":"ack_requeue_true","encoding":"auto","truncate":50000}')
 
-if echo "$MQ_RESPONSE" | grep -q "$FILE_ID"; then
+if grep -q "$FILE_ID" <<<"$MQ_RESPONSE"; then
     echo "  PASS: Outgoing verification message for $FILE_ID found in '${VALIDATION_QUEUE}' queue."
     pass=$((pass + 1))
 else
