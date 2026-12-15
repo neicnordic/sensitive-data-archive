@@ -31,7 +31,7 @@ pass=0
 fail=0
 check() {
     local name="$1" expected="$2" actual="$3"
-    if echo "$actual" | grep -q "$expected" 2>/dev/null; then
+    if grep -q "$expected" <<<"$actual" 2>/dev/null; then
         echo "  PASS  $name"
         pass=$((pass + 1))
     else
@@ -178,7 +178,7 @@ fi
 
 # -- 1. cluster --
 echo "=== Step 1: k3d cluster ==="
-if k3d cluster list 2>/dev/null | grep -q "$CLUSTER_NAME"; then
+if grep -q "$CLUSTER_NAME" < <(k3d cluster list 2>/dev/null); then
     echo "Cluster $CLUSTER_NAME already exists, reusing."
 else
     echo "Creating cluster $CLUSTER_NAME..."

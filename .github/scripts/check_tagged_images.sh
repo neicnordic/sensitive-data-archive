@@ -78,10 +78,10 @@ xargs -r -P 4 -L 1 bash -c 'check "$1" "$2"' _ < "$work/tagged" > "$work/broken"
 echo "Checked $(wc -l < "$work/tagged") tagged versions, $(wc -l < "$work/broken") do not pull."
 failed=0
 while read -r digest tags; do
-    if tr ',' '\n' <<<"$tags" | grep -E "$semver" | grep -Evq "$known_broken"; then
+    if grep -Evq "$known_broken" < <(tr ',' '\n' <<<"$tags" | grep -E "$semver"); then
         echo "::error::Release image does not pull: $tags ($digest)"
         failed=1
-    elif tr ',' '\n' <<<"$tags" | grep -Eq "$known_broken"; then
+    elif grep -Eq "$known_broken" < <(tr ',' '\n' <<<"$tags"); then
         echo "Known broken: $tags ($digest)"
     else
         echo "::warning::Image does not pull: $tags ($digest)"

@@ -20,7 +20,7 @@ mkdir -p "$out_dir"
 # list all certificates we want, so that we can check if they already exist
 if [ -f "$out_dir/ca.crt" ]; then
     echo "certificates already exists"
-    cp -r "$out_dir/." /temp/certs
+    cp -R "$out_dir/." /temp/certs
     exit 0
 fi
 
@@ -75,6 +75,6 @@ chmod 644 /client_certs/*.der
 
 # needed if testing locally
 mkdir -p /temp/certs
-cp -r "$out_dir/." /temp/certs
+cp -R "$out_dir/." /temp/certs
 
 ls -la /certs/

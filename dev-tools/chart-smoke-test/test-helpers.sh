@@ -480,7 +480,7 @@ out=$(helm template test charts/sda-svc "${MINIMAL[@]}" \
   --set global.api.jwtPubKeyName=jwt --set global.reencrypt.host=r \
   --set global.oidc.id=id --set global.oidc.secret=s --set global.oidc.provider=http://o \
   --show-only templates/s3-inbox-secrets.yaml 2>/dev/null | yq '.metadata.name')
-if echo "$out" | grep -q inbox; then
+if grep -q inbox <<<"$out"; then
   echo "  PASS  D2 s3-inbox-secrets renders with inbox.s3 list"; pass=$((pass+1))
 else
   echo "  FAIL  D2 s3-inbox-secrets not rendered (out: $out)"; fail=$((fail+1))
@@ -660,7 +660,7 @@ g5_args=(
 )
 # G5a: missing archive entirely -> verify-secrets / ingest-secrets fail
 g5a=$(helm template t charts/sda-svc "${g5_args[@]}" 2>&1 || true)
-if echo "$g5a" | grep -q "global.archive must define at least one s3 or posix endpoint"; then
+if grep -q "global.archive must define at least one s3 or posix endpoint" <<<"$g5a"; then
   echo "  PASS  G5a empty archive triggers fail-fast"; pass=$((pass+1))
 else
   echo "  FAIL  G5a expected archive fail-fast, got first 5 lines:"
@@ -673,7 +673,7 @@ g5b=$(helm template t charts/sda-svc "${g5_args[@]}" \
   --set 'global.archive.s3[0].accessKey=k' --set 'global.archive.s3[0].secretKey=s' \
   --set 'global.archive.s3[0].bucketPrefix=a' \
   2>&1 || true)
-if echo "$g5b" | grep -q "global.inbox must define at least one s3 or posix endpoint"; then
+if grep -q "global.inbox must define at least one s3 or posix endpoint" <<<"$g5b"; then
   echo "  PASS  G5b empty inbox triggers fail-fast"; pass=$((pass+1))
 else
   echo "  FAIL  G5b expected inbox fail-fast, got first 5 lines:"
@@ -703,7 +703,7 @@ g2_out=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.inbox.s3[0].accessKey=k' --set 'global.inbox.s3[0].secretKey=s' \
   --set 'global.inbox.s3[0].bucketPrefix=i' \
   2>&1 || true)
-if echo "$g2_out" | grep -q "doa.enabled=true requires global.tls.enabled=true"; then
+if grep -q "doa.enabled=true requires global.tls.enabled=true" <<<"$g2_out"; then
   echo "  PASS  doa.enabled=true + tls=false triggers fail-fast"; pass=$((pass+1))
 else
   echo "  FAIL  doa.enabled=true + tls=false did not trigger fail-fast"; fail=$((fail+1))
@@ -724,7 +724,7 @@ null_out=$(helm template charts/sda-svc \
     --set 'global.inbox.posix[0].path=/inbox' \
     --set 'global.inbox.posix[0].volume.existingClaim=inbox-pvc' \
     --show-only templates/ingest-secrets.yaml 2>&1 || true)
-if echo "$null_out" | grep -q "len of nil pointer"; then
+if grep -q "len of nil pointer" <<<"$null_out"; then
   echo "  FAIL  --set <list>=null still panics on len-of-nil"
   echo "    ${null_out//$'\n'/$'\n    '}"
   fail=$((fail+1))
@@ -742,7 +742,7 @@ for key in s3Url s3BucketPrefix storageType volumePath maxBuckets; do
   g6_out=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
     --set "global.archive.${key}=legacy-value" \
     --show-only templates/shared-secrets.yaml 2>&1 || true)
-  if echo "$g6_out" | grep -q "Legacy storage key global.archive.${key} detected"; then
+  if grep -q "Legacy storage key global.archive.${key} detected" <<<"$g6_out"; then
     echo "  PASS  legacy archive.${key} triggers fail-fast"; pass=$((pass+1))
   else
     echo "  FAIL  legacy archive.${key} did not trigger fail-fast"
@@ -757,7 +757,7 @@ g6_sync=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set global.sync.remote.user=u --set global.sync.remote.password=p \
   --set 'global.sync.destination.s3Url=https://legacy' \
   --show-only templates/shared-secrets.yaml 2>&1 || true)
-if echo "$g6_sync" | grep -q "Legacy storage key global.sync.destination.s3Url detected"; then
+if grep -q "Legacy storage key global.sync.destination.s3Url detected" <<<"$g6_sync"; then
   echo "  PASS  legacy sync.destination.s3Url triggers fail-fast"; pass=$((pass+1))
 else
   echo "  FAIL  legacy sync.destination.s3Url did not trigger fail-fast"
@@ -774,7 +774,7 @@ g7_out=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.inbox.posix[0].path=/inbox' \
   --set 'global.inbox.posix[0].volume.existingClaim=inbox-pvc' \
   --show-only templates/shared-secrets.yaml 2>&1 || true)
-if echo "$g7_out" | grep -q "global.inbox cannot have both s3 and posix"; then
+if grep -q "global.inbox cannot have both s3 and posix" <<<"$g7_out"; then
   echo "  PASS  mixed inbox.s3 + inbox.posix triggers fail-fast"; pass=$((pass+1))
 else
   echo "  FAIL  mixed inbox.s3 + inbox.posix did not trigger fail-fast"
@@ -838,7 +838,7 @@ g9_s3=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.archive.s3[1].accessKey=k' \
   --set 'global.archive.s3[1].bucketPrefix=second' \
   --show-only templates/finalize-secrets.yaml 2>&1 || true)
-if echo "$g9_s3" | grep -q "global.archive.s3\[1\].secretKey is required"; then
+if grep -q "global.archive.s3\[1\].secretKey is required" <<<"$g9_s3"; then
   echo "  PASS  S3 secret-key error names backend + index"; pass=$((pass+1))
 else
   echo "  FAIL  S3 secret-key error missing backend + index hint"
@@ -850,7 +850,7 @@ g9_pos=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set global.inbox.s3=null \
   --set 'global.inbox.posix[0].path=/inbox' \
   --show-only templates/sftp-inbox-deploy.yaml 2>&1 || true)
-if echo "$g9_pos" | grep -q "global.inbox.posix\[0\].volume is required"; then
+if grep -q "global.inbox.posix\[0\].volume is required" <<<"$g9_pos"; then
   echo "  PASS  POSIX missing-volume error names backend + index"; pass=$((pass+1))
 else
   echo "  FAIL  POSIX missing-volume error missing backend + index hint"
@@ -866,7 +866,7 @@ g9_backup=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.backupArchive.s3[0].accessKey=k' \
   --set 'global.backupArchive.s3[0].bucketPrefix=b' \
   --show-only templates/finalize-secrets.yaml 2>&1 || true)
-if echo "$g9_backup" | grep -q "global.backupArchive.s3\[0\].secretKey is required"; then
+if grep -q "global.backupArchive.s3\[0\].secretKey is required" <<<"$g9_backup"; then
   echo "  PASS  backupArchive error uses values path (not yaml key 'backup')"; pass=$((pass+1))
 else
   echo "  FAIL  backupArchive error did not use values path"
@@ -884,7 +884,7 @@ g9_sync=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.sync.destination.s3[0].accessKey=k' \
   --set 'global.sync.destination.s3[0].bucketPrefix=d' \
   --show-only templates/sync-secrets.yaml 2>&1 || true)
-if echo "$g9_sync" | grep -q "global.sync.destination.s3\[0\].secretKey is required"; then
+if grep -q "global.sync.destination.s3\[0\].secretKey is required" <<<"$g9_sync"; then
   echo "  PASS  sync.destination error uses values path (not yaml key 'sync')"; pass=$((pass+1))
 else
   echo "  FAIL  sync.destination error did not use values path"
@@ -909,7 +909,7 @@ for backend_pair in \
     --set "${prefix}.posix[0].path=/${name}" \
     --set "${prefix}.posix[0].volume.existingClaim=pvc" \
     2>&1 || true)
-  if echo "$out" | grep -q "global.${name} has writer-enabled entries in both s3 and posix"; then
+  if grep -q "global.${name} has writer-enabled entries in both s3 and posix" <<<"$out"; then
     echo "  PASS  ${name}: mixed writer-enabled s3+posix triggers fail-fast"; pass=$((pass+1))
   else
     echo "  FAIL  ${name}: mixed writer-enabled s3+posix not rejected"
@@ -931,7 +931,7 @@ sync_mixed=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.sync.destination.posix[0].path=/sync' \
   --set 'global.sync.destination.posix[0].volume.existingClaim=pvc' \
   2>&1 || true)
-if echo "$sync_mixed" | grep -q "global.sync.destination has writer-enabled entries in both s3 and posix"; then
+if grep -q "global.sync.destination has writer-enabled entries in both s3 and posix" <<<"$sync_mixed"; then
   echo "  PASS  sync.destination: mixed writer-enabled s3+posix triggers fail-fast"; pass=$((pass+1))
 else
   echo "  FAIL  sync.destination: mixed writer-enabled s3+posix not rejected"
@@ -947,7 +947,7 @@ reader_ok=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.archive.posix[0].volume.existingClaim=pvc' \
   --set 'global.archive.posix[0].writerDisabled=true' \
   --show-only templates/finalize-secrets.yaml 2>&1 || true)
-if echo "$reader_ok" | grep -q "writer-enabled entries in both"; then
+if grep -q "writer-enabled entries in both" <<<"$reader_ok"; then
   echo "  FAIL  posix reader (writerDisabled=true) wrongly rejected as multi-writer"
   echo "    ${reader_ok//$'\n'/$'\n    '}"
   fail=$((fail+1))
@@ -963,7 +963,7 @@ inverse_ok=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.archive.posix[0].path=/writer' \
   --set 'global.archive.posix[0].volume.existingClaim=pvc' \
   --show-only templates/finalize-secrets.yaml 2>&1 || true)
-if echo "$inverse_ok" | grep -q "writer-enabled entries in both"; then
+if grep -q "writer-enabled entries in both" <<<"$inverse_ok"; then
   echo "  FAIL  s3 reader (writerDisabled=true) + posix writer wrongly rejected"
   echo "    ${inverse_ok//$'\n'/$'\n    '}"
   fail=$((fail+1))
@@ -982,7 +982,7 @@ g11=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set global.c4gh.syncPubKey=pk \
   --set 'global.sync.destination.posix[0].path=/sync' \
   --show-only templates/sync-deploy.yaml 2>&1 || true)
-if echo "$g11" | grep -q "global.sync.destination.posix\[0\].volume is required"; then
+if grep -q "global.sync.destination.posix\[0\].volume is required" <<<"$g11"; then
   echo "  PASS  posixVolumes error names global.sync.destination (not syncDestination)"; pass=$((pass+1))
 else
   echo "  FAIL  posixVolumes error did not use values path for sync"
@@ -1049,7 +1049,7 @@ g13=$(helm template test charts/sda-svc "${MINIMAL[@]}" \
   --set global.api.jwtPubKeyName=jwt --set global.reencrypt.host=r \
   --set global.oidc.id=id --set global.oidc.secret=s --set global.oidc.provider=http://o \
   --show-only templates/doa-deploy.yaml 2>&1 || true)
-if echo "$g13" | grep -q "global.archive.posix\[0\].volume is required"; then
+if grep -q "global.archive.posix\[0\].volume is required" <<<"$g13"; then
   echo "  PASS  DOA missing-volume error names backend + index"; pass=$((pass+1))
 else
   echo "  FAIL  DOA missing-volume error missing backend + index hint"
@@ -1066,7 +1066,7 @@ g14_int=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set global.deploymentType=internal \
   --set global.doa.enabled=true \
   2>&1 || true)
-if echo "$g14_int" | grep -q "doa.enabled=true requires global.tls.enabled=true"; then
+if grep -q "doa.enabled=true requires global.tls.enabled=true" <<<"$g14_int"; then
   echo "  FAIL  G14 internal-only release fails on DOA setting it never renders"
   echo "    ${g14_int//$'\n'/$'\n    '}"
   fail=$((fail+1))
@@ -1085,7 +1085,7 @@ g14_ext=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.archive.posix[0].path=/arc' \
   --set 'global.archive.posix[0].volume.existingClaim=pvc' \
   2>&1 || true)
-if echo "$g14_ext" | grep -q "writer-enabled entries in both"; then
+if grep -q "writer-enabled entries in both" <<<"$g14_ext"; then
   echo "  FAIL  G14 external-only release fails on a writer conflict it never renders"
   echo "    ${g14_ext//$'\n'/$'\n    '}"
   fail=$((fail+1))
@@ -1106,7 +1106,7 @@ for scenario in doa writer; do
       --set 'global.archive.posix[0].volume.existingClaim=pvc' 2>&1 || true)
     needle="writer-enabled entries in both"
   fi
-  if echo "$g14_all" | grep -q "$needle"; then
+  if grep -q "$needle" <<<"$g14_all"; then
     echo "  PASS  G14 $scenario check still fires for deploymentType=all"; pass=$((pass+1))
   else
     echo "  FAIL  G14 $scenario check did not fire for deploymentType=all"
@@ -1131,7 +1131,7 @@ g15_fed=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.sync.destination.posix[0].path=/sd' \
   --set 'global.sync.destination.posix[0].volume.existingClaim=pvc' \
   2>&1 || true)
-if echo "$g15_fed" | grep -q "sync.destination has writer-enabled entries in both"; then
+if grep -q "sync.destination has writer-enabled entries in both" <<<"$g15_fed"; then
   echo "  FAIL  G15 federated release fails on sync config it never deploys"
   echo "    ${g15_fed//$'\n'/$'\n    '}"
   fail=$((fail+1))
@@ -1148,7 +1148,7 @@ g15_inbox=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
   --set 'global.inbox.posix[0].writerDisabled=true' \
   --set 'global.inbox.posix[0].volume.existingClaim=pvc' \
   2>&1 || true)
-if echo "$g15_inbox" | grep -q "global.inbox cannot have both s3 and posix"; then
+if grep -q "global.inbox cannot have both s3 and posix" <<<"$g15_inbox"; then
   echo "  FAIL  G15 internal release rejects a valid s3-writer + posix-reader inbox"
   echo "    ${g15_inbox//$'\n'/$'\n    '}"
   fail=$((fail+1))
@@ -1162,9 +1162,9 @@ for backend_case in 'archive.s3:global.archive.s3[0] is empty' 'archive.posix:gl
   key="${backend_case%%:*}"; needle="${backend_case##*:}"
   g15_null=$(helm template t charts/sda-svc "${MINIMAL[@]}" \
     --set "global.${key}[0]=null" 2>&1 || true)
-  if echo "$g15_null" | grep -qF "$needle"; then
+  if grep -qF "$needle" <<<"$g15_null"; then
     echo "  PASS  G15 null ${key} entry gives self-locating error"; pass=$((pass+1))
-  elif echo "$g15_null" | grep -q "nil pointer"; then
+  elif grep -q "nil pointer" <<<"$g15_null"; then
     echo "  FAIL  G15 null ${key} entry gives a nil pointer"
     echo "    ${g15_null//$'\n'/$'\n    '}"
     fail=$((fail+1))
