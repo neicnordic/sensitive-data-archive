@@ -55,7 +55,7 @@ public class AAIService {
             if (isVisa) {
                 getVisa(accessToken).ifPresent(visas::add);
             } else {
-                visas.addAll(getVisasFromJWTToken(accessToken));
+                visas.addAll(getVisasFromPassportScopedAccessToken(accessToken));
             }
         } else { // opaque token
             visas = getVisasFromOpaqueToken(accessToken);
@@ -92,13 +92,13 @@ public class AAIService {
                 .collect(Collectors.toList());
     }
 
-    protected Collection<Visa> getVisasFromJWTToken(String accessToken) {
+    protected Collection<Visa> getVisasFromPassportScopedAccessToken(String passportScopedAccessToken) {
         Collection<String> visaTokens;
         try {
             String passportPublicKey = Files.readString(Path.of(passportPublicKeyPath));
-            visaTokens = Clearinghouse.INSTANCE.getVisaTokensWithPEMPublicKey(accessToken, passportPublicKey);
+            visaTokens = Clearinghouse.INSTANCE.getVisaTokensWithPEMPublicKey(passportScopedAccessToken, passportPublicKey);
         } catch (IOException e) {
-            visaTokens = Clearinghouse.INSTANCE.getVisaTokens(accessToken, openIDConfigurationURL);
+            visaTokens = Clearinghouse.INSTANCE.getVisaTokens(passportScopedAccessToken, openIDConfigurationURL);
         }
         return visaTokens
                 .stream()

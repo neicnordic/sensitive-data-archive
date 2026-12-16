@@ -26,7 +26,7 @@ def generate_token():
         "alg": "RS256",
         "typ": "JWT"
     }
-    dataset_payload = {
+    passport_scoped_access_token_payload = {
         "sub": "requester@elixir-europe.org",
         "aud": ["aud2", "aud3"],
         "azp": "azp",
@@ -43,9 +43,11 @@ def generate_token():
         "iat": 1547794655,
         "jti": "6ad7aa42-3e9c-4833-bd16-765cb80c2102"
     }
-    # Craft 4 passports, 2 for bona fide status and 2 for dataset permissions
-    # passport for bona fide: terms
-    passport_terms = {
+    # Craft 5 visas, 2 for bona fide status and 3 for dataset permissions.
+    # Each one carries a single "ga4gh_visa_v1" claim; they are bundled into
+    # a passport only later, as the "ga4gh_passport_v1" array in userinfo().
+    # visa for bona fide: terms
+    visa_terms = {
         "iss": f"{issuer_url}/",
         "sub": "requester@elixir-europe.org",
         "ga4gh_visa_v1": {
@@ -59,8 +61,8 @@ def generate_token():
         "exp": 99999999999,
         "jti": "bed0aff9-29b1-452c-b776-a6f2200b6db1"
     }
-    # passport for bona fide: status
-    passport_status = {
+    # visa for bona fide: status
+    visa_status = {
         "iss": f"{issuer_url}/",
         "sub": "requester@elixir-europe.org",
         "ga4gh_visa_v1": {
@@ -74,8 +76,8 @@ def generate_token():
         "exp": 99999999999,
         "jti": "722ddde1-617d-4651-992d-f0fdde77bf29"
     }
-    # passport for dataset permissions 1
-    passport_dataset1 = {
+    # visa for dataset permissions 1
+    visa_dataset1 = {
         "iss": f"{issuer_url}/",
         "sub": "requester@elixir-europe.org",
         "ga4gh_visa_v1": {
@@ -89,8 +91,8 @@ def generate_token():
         "exp": 99999999999,
         "jti": "d1d7b521-bd6b-433d-b2d5-3d874aab9d55"
     }
-    # passport for dataset permissions 2
-    passport_dataset2 = {
+    # visa for dataset permissions 2
+    visa_dataset2 = {
         "iss": f"{issuer_url}/",
         "sub": "requester@elixir-europe.org",
         "ga4gh_visa_v1": {
@@ -104,7 +106,7 @@ def generate_token():
         "exp": 99999999999,
         "jti": "9fa600d6-4148-47c1-b708-36c4ba2e980e"
     }
-    passport_dataset_gdi = {
+    visa_dataset_gdi = {
         "iss": f"{issuer_url}/",
         "sub": "requester@elixir-europe.org",
         "ga4gh_visa_v1": {
@@ -120,15 +122,15 @@ def generate_token():
     }
     public_jwk = JsonWebKey.import_key(public_key, {'kty': 'RSA', 'kid': 'rsa1', 'use': 'sig'}).as_dict()
     private_key_obj = JsonWebKey.import_key(pem, {'kty': 'RSA', 'kid': 'rsa1', 'use': 'sig'})
-    dataset_encoded = jwt.encode(header, dataset_payload, private_key_obj).decode('utf-8')
+    passport_scoped_access_token_encoded = jwt.encode(header, passport_scoped_access_token_payload, private_key_obj).decode('utf-8')
     empty_encoded = jwt.encode(header, empty_payload, private_key_obj).decode('utf-8')
-    passport_terms_encoded = jwt.encode(header, passport_terms, private_key_obj).decode('utf-8')
-    passport_status_encoded = jwt.encode(header, passport_status, private_key_obj).decode('utf-8')
-    passport_dataset1_encoded = jwt.encode(header, passport_dataset1, private_key_obj).decode('utf-8')
-    passport_dataset2_encoded = jwt.encode(header, passport_dataset2, private_key_obj).decode('utf-8')
-    passport_dataset_gdi_encoded = jwt.encode(header, passport_dataset_gdi, private_key_obj).decode('utf-8')
-    return (public_jwk, dataset_encoded, empty_encoded, passport_terms_encoded, passport_status_encoded,
-            passport_dataset1_encoded, passport_dataset2_encoded, passport_dataset_gdi_encoded)
+    visa_terms_encoded = jwt.encode(header, visa_terms, private_key_obj).decode('utf-8')
+    visa_status_encoded = jwt.encode(header, visa_status, private_key_obj).decode('utf-8')
+    visa_dataset1_encoded = jwt.encode(header, visa_dataset1, private_key_obj).decode('utf-8')
+    visa_dataset2_encoded = jwt.encode(header, visa_dataset2, private_key_obj).decode('utf-8')
+    visa_dataset_gdi_encoded = jwt.encode(header, visa_dataset_gdi, private_key_obj).decode('utf-8')
+    return (public_jwk, passport_scoped_access_token_encoded, empty_encoded, visa_terms_encoded, visa_status_encoded,
+            visa_dataset1_encoded, visa_dataset2_encoded, visa_dataset_gdi_encoded)
 
 
 DATA = generate_token()
