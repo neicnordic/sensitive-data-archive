@@ -42,7 +42,7 @@ import java.util.UUID;
 @Slf4j
 class LocalEGADOAApplicationTests {
 
-    private static String validToken;
+    private static String validPassportScopedAccessToken;
     private static String invalidToken;
     private static String validVisaToken;
     private static String doaUrl;
@@ -59,7 +59,7 @@ class LocalEGADOAApplicationTests {
         outboxType = System.getenv("OUTBOX_TYPE");
 
         JSONArray tokens = Unirest.get(mockauthUrl + "/tokens").asJson().getBody().getArray();
-        validToken = tokens.getString(0);
+        validPassportScopedAccessToken = tokens.getString(0);
         invalidToken = tokens.getString(1);
         validVisaToken = tokens.getString(2);
     }
@@ -87,7 +87,7 @@ class LocalEGADOAApplicationTests {
 
     @Test
     void testMetadataDatasetsValidToken() {
-        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/metadata/datasets").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).asJson();
+        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/metadata/datasets").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).asJson();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.OK.value(), status);
         JSONArray datasets = response.getBody().getArray();
@@ -109,14 +109,14 @@ class LocalEGADOAApplicationTests {
 
     @Test
     void testMetadataFilesValidTokenInvalidDataset() {
-        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/metadata/datasets/EGAD00010000920/files").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).asJson();
+        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/metadata/datasets/EGAD00010000920/files").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).asJson();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.FORBIDDEN.value(), status);
     }
 
     @Test
     void testMetadataFilesValidTokenValidDataset() {
-        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/metadata/datasets/EGAD00010000919/files").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).asJson();
+        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/metadata/datasets/EGAD00010000919/files").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).asJson();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.OK.value(), status);
         Assertions.assertEquals("[{\"fileId\":\"EGAF00000000014\",\"datasetId\":\"EGAD00010000919\",\"displayFileName\":\"body.enc\",\"fileName\":\"test/body.enc\",\"fileSize\":null,\"unencryptedChecksum\":null,\"unencryptedChecksumType\":null,\"decryptedFileSize\":null,\"decryptedFileChecksum\":null,\"decryptedFileChecksumType\":null,\"fileStatus\":\"READY\"}]", response.getBody().toString());
@@ -136,14 +136,14 @@ class LocalEGADOAApplicationTests {
 
     @Test
     void testStreamingValidTokenInvalidFile() {
-        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/files/EGAF00000000015").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).asJson();
+        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/files/EGAF00000000015").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).asJson();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.FORBIDDEN.value(), status);
     }
 
     @Test
     void testStreamingValidTokenValidFileFullPlain() {
-        HttpResponse<byte[]> response = Unirest.get(doaUrl + "/files/EGAF00000000014").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).asBytes();
+        HttpResponse<byte[]> response = Unirest.get(doaUrl + "/files/EGAF00000000014").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).asBytes();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.OK.value(), status);
         Assertions.assertEquals("2aef808fb42fa7b1ba76cb16644773f9902a3fdc2569e8fdc049f38280c4577e", DigestUtils.sha256Hex(response.getBody()));
@@ -151,7 +151,7 @@ class LocalEGADOAApplicationTests {
 
     @Test
     void testStreamingValidTokenValidFileRangePlain() {
-        HttpResponse<byte[]> response = Unirest.get(doaUrl + "/files/EGAF00000000014?startCoordinate=100&endCoordinate=200").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).asBytes();
+        HttpResponse<byte[]> response = Unirest.get(doaUrl + "/files/EGAF00000000014?startCoordinate=100&endCoordinate=200").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).asBytes();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.OK.value(), status);
         Assertions.assertEquals("09fbeae7cce2cd410b471b0a1a265fb53dc54c66c4c7c3111b8b9b95ac0e956f", DigestUtils.sha256Hex(response.getBody()));
@@ -162,7 +162,7 @@ class LocalEGADOAApplicationTests {
     void testStreamingValidTokenValidFileFullEncrypted() {
         String publicKey = Files.readString(new File("test/crypt4gh/crypt4gh.pub.pem").toPath());
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/crypt4gh.sec.pem"), "password".toCharArray());
-        HttpResponse<byte[]> response = Unirest.get("http://doa:8080/files/EGAF00000000014?destinationFormat=crypt4gh").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).header("Public-Key", publicKey).asBytes();
+        HttpResponse<byte[]> response = Unirest.get("http://doa:8080/files/EGAF00000000014?destinationFormat=crypt4gh").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).header("Public-Key", publicKey).asBytes();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.OK.value(), status);
         try (ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(response.getBody());
@@ -177,7 +177,7 @@ class LocalEGADOAApplicationTests {
     void testStreamingValidTokenValidFileRangeEncrypted() {
         String publicKey = Files.readString(new File("test/crypt4gh/crypt4gh.pub.pem").toPath());
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/crypt4gh.sec.pem"), "password".toCharArray());
-        HttpResponse<byte[]> response = Unirest.get("http://doa:8080/files/EGAF00000000014?startCoordinate=100&endCoordinate=200&destinationFormat=crypt4gh").header(HttpHeaders.AUTHORIZATION, "Bearer " + validToken).header("Public-Key", publicKey).asBytes();
+        HttpResponse<byte[]> response = Unirest.get("http://doa:8080/files/EGAF00000000014?startCoordinate=100&endCoordinate=200&destinationFormat=crypt4gh").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).header("Public-Key", publicKey).asBytes();
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.OK.value(), status);
         try (ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(response.getBody());
@@ -194,7 +194,7 @@ class LocalEGADOAApplicationTests {
             Assertions.assertTrue(true);
             return;
         }
-        export("EGAF00000000014", false, validToken);
+        export("EGAF00000000014", false, validPassportScopedAccessToken);
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/my.sec.pem"), "passw0rd".toCharArray());
         try (InputStream byteArrayInputStream = new FileInputStream("outbox/requester@elixir-europe.org/files/body.enc");
              Crypt4GHInputStream crypt4GHInputStream = new Crypt4GHInputStream(byteArrayInputStream, privateKey)) {
@@ -210,7 +210,7 @@ class LocalEGADOAApplicationTests {
             Assertions.assertTrue(true);
             return;
         }
-        export("EGAD00010000919", true, validToken);
+        export("EGAD00010000919", true, validPassportScopedAccessToken);
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/my.sec.pem"), "passw0rd".toCharArray());
         try (InputStream byteArrayInputStream = new FileInputStream("outbox/requester@elixir-europe.org/files/body.enc");
              Crypt4GHInputStream crypt4GHInputStream = new Crypt4GHInputStream(byteArrayInputStream, privateKey)) {
@@ -226,7 +226,7 @@ class LocalEGADOAApplicationTests {
             Assertions.assertTrue(true);
             return;
         }
-        export("EGAF00000000014", false, validToken);
+        export("EGAF00000000014", false, validPassportScopedAccessToken);
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/my.sec.pem"), "passw0rd".toCharArray());
         try (InputStream byteArrayInputStream = getMinioClient().getObject(GetObjectArgs.builder().bucket("lega").object("requester@elixir-europe.org/body.enc").build());
              Crypt4GHInputStream crypt4GHInputStream = new Crypt4GHInputStream(byteArrayInputStream, privateKey)) {
@@ -242,7 +242,7 @@ class LocalEGADOAApplicationTests {
             Assertions.assertTrue(true);
             return;
         }
-        export("EGAD00010000919", true, validToken);
+        export("EGAD00010000919", true, validPassportScopedAccessToken);
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/my.sec.pem"), "passw0rd".toCharArray());
         try (InputStream byteArrayInputStream = getMinioClient().getObject(GetObjectArgs.builder().bucket("lega").object("requester@elixir-europe.org/body.enc").build());
              Crypt4GHInputStream crypt4GHInputStream = new Crypt4GHInputStream(byteArrayInputStream, privateKey)) {
@@ -258,7 +258,7 @@ class LocalEGADOAApplicationTests {
             Assertions.assertTrue(true);
             return;
         }
-        export("GDI-NO-10001", true, validToken);
+        export("GDI-NO-10001", true, validPassportScopedAccessToken);
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/my.sec.pem"), "passw0rd".toCharArray());
         try (InputStream byteArrayInputStream = getMinioClient().getObject(GetObjectArgs.builder().bucket("lega").object("requester@elixir-europe.org/body.enc").build());
              Crypt4GHInputStream crypt4GHInputStream = new Crypt4GHInputStream(byteArrayInputStream, privateKey)) {
@@ -274,7 +274,7 @@ class LocalEGADOAApplicationTests {
             Assertions.assertTrue(true);
             return;
         }
-        export("GDI-NO-10001", true, validToken);
+        export("GDI-NO-10001", true, validPassportScopedAccessToken);
         PrivateKey privateKey = KeyUtils.getInstance().readPrivateKey(new File("test/crypt4gh/my.sec.pem"), "passw0rd".toCharArray());
         try (InputStream byteArrayInputStream = new FileInputStream("outbox/requester@elixir-europe.org/files/body.enc");
              Crypt4GHInputStream crypt4GHInputStream = new Crypt4GHInputStream(byteArrayInputStream, privateKey)) {
