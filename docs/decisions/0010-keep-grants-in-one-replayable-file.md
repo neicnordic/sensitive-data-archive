@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: "2026-11-30"
+status: accepted
+date: "2026-12-16"
 decision-makers:
   - "@neicnordic/sensitive-data-development-collaboration"
 consulted:
@@ -123,14 +123,16 @@ Removing a line from the file removes the privilege, which no other option gives
 
 ### Confirmation
 
-* A new script in `.github/integration/tests/postgres/` dumps, on both the `migrate` and the `postgres` service, the privileges on every table, view, sequence and function in the `sda`, `local_ega`, `local_ega_download` and `local_ega_ebi` schemas and on the schemas themselves (from `pg_class.relacl`, `pg_attribute.attacl`, `pg_proc.proacl` and `pg_namespace.nspacl`, expanded with `aclexplode`), together with role memberships from `pg_auth_members`.
+* A new script in `.github/integration/tests/postgres/` dumps, on both the `migrate` and the `postgres` service, the privileges on every table, view, sequence and function in the `sda`, `local_ega`, `local_ega_download` and `local_ega_ebi` schemas and on the schemas themselves (from `pg_class.relacl`, `pg_attribute.attacl`, `pg_proc.proacl` and `pg_namespace.nspacl`, expanded with `aclexplode`, with `acldefault()` standing in where an object has no explicit grants), together with role memberships from `pg_auth_members`.
   It sorts both lists and fails on any difference, printing the lines that differ.
   Role attributes are left out, because the `credentials` service sets `LOGIN` on both databases.
 * The two databases differ today.
   The schema version 0 fixture grants privileges on the tables and sequences of the three legacy schemas directly to `lega_in` and `lega_out`, and migrations 02 and 03 add bulk `GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA` statements, while a fresh database gives the same users their rights through role membership.
   A prototype of the grants file removes those differences.
   Two remain, and neither changes what a role may do: `lega_out` is still a direct member of `base`, which it also has through `mapper` and `download`, and the trigger function `filedataset_insert()` is in `local_ega` on an upgraded database and in `local_ega_ebi` on a fresh one.
-  These two, and any difference found later, are listed in the test as commented exceptions, so that every known deviation is written down and reviewed.
+  The function has no explicit grants on either database, so it shows up only because a missing ACL is expanded with `acldefault()`.
+  A comparison that also lists types finds a third: the type `sda.encryption_algorithm` is only on an upgraded database, since migration 04 creates it and `initdb.d` does not, and the grants file does not touch types.
+  These, and any difference found later, are listed in the test as commented exceptions, so that every known deviation is written down and reviewed.
 * The same job applies the grants file a second time and checks that the privileges do not change.
 * The job also applies the grants file as a database owner that is not a superuser, and with one of the roles missing.
 * Before the entrypoint change is merged, the grants file is applied in the CI compose stack while the services are running, to see what the transaction does to them.
@@ -229,6 +231,8 @@ The question was raised at the sda-collab meeting on 2026-11-02.
 The first version of this record proposed keeping grants in the schema migrations.
 The reviews on the pull request and the meeting on 2026-11-16 brought up the installations that do not run the project's container, and the fifth option was added in answer.
 A review on 2026-11-27 built the roles file and the grants file as described here and tried them on `main`; the list of ten grants, the handling of roles and the first test with the transaction held open come from it.
+
+* [#2774](https://github.com/neicnordic/sensitive-data-archive/pull/2774), a draft, puts the comparison into CI: it lists the differences on `main` today and fails on a new one, so it does not wait for the grants file.
 
 * [#2162](https://github.com/neicnordic/sensitive-data-archive/pull/2162), merged in January 2026, is where a grant-only migration script was removed in review.
 
