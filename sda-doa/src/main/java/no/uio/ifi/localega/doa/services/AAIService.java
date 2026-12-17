@@ -1,7 +1,8 @@
 package no.uio.ifi.localega.doa.services;
 
-import com.google.gson.Gson;
-import com.google.gson.JsonObject;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.security.SignatureException;
 import lombok.extern.slf4j.Slf4j;
 import no.elixir.clearinghouse.Clearinghouse;
 import no.elixir.clearinghouse.model.Visa;
@@ -14,6 +15,7 @@ import org.springframework.util.CollectionUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.GeneralSecurityException;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -44,15 +46,8 @@ public class AAIService {
      */
     public Collection<String> getDatasetIds(String accessToken) {
         Collection<Visa> visas = new ArrayList<>();
-        if (StringUtils.countMatches(accessToken, '.') == 2) { 
-            var tokenArray = accessToken.split("[.]");
-            byte[] decodedPayload = Base64.getUrlDecoder().decode(tokenArray[1]);
-            String decodedPayloadString = new String(decodedPayload);
-            Gson gson = new Gson();
-            Set<String> claims = gson.fromJson(decodedPayloadString, JsonObject.class).keySet();
-
-            boolean isVisa = claims.contains("ga4gh_visa_v1");
-            if (isVisa) {
+        if (StringUtils.countMatches(accessToken, '.') == 2) {
+            if (isVisaToken(accessToken)) {
                 getVisa(accessToken).ifPresent(visas::add);
             } else {
                 visas.addAll(getVisasFromPassportScopedAccessToken(accessToken));
@@ -117,5 +112,76 @@ public class AAIService {
         }
     }
 
+    /**
+     * Verifies a JWT's signature and returns the verified subject ({@code sub} claim). Tries the
+     * visa public key first (the common case: the token is a visa, and the key is configured),
+     * falling back to the passport public key / OpenID configuration's JWKS endpoint.
+     *
+     * @param accessToken JWT to verify.
+     * @return the verified subject.
+     * @throws JwtException if the signature doesn't verify against either key source.
+     */
+    public String verifySignatureAndGetSubject(String accessToken) {
+        return getClaimsIfVisaKeyMatches(accessToken)
+                .orElseGet(() -> getPassportClaims(accessToken))
+                .getSubject();
+    }
+
+    /**
+     * Decides whether {@code accessToken} is itself a visa, by checking whether its signature
+     * verifies against the configured visa public key and it carries a {@code ga4gh_visa_v1}
+     * claim. If no visa public key is configured, or the signature doesn't match it, the token is
+     * treated as a passport-scoped access token instead: unlike the passport key, the visa key has
+     * no OIDC fallback configured, so there's no way to verify against it when it's absent.
+     *
+     * @param accessToken JWT or opaque access token.
+     * @return {@code true} if the token verifies as a visa against the configured visa public key.
+     */
+    private boolean isVisaToken(String accessToken) {
+        return getClaimsIfVisaKeyMatches(accessToken)
+                .map(claims -> claims.containsKey("ga4gh_visa_v1"))
+                .orElse(false);
+    }
+
+    /**
+     * Verifies a JWT's signature against the configured visa public key.
+     *
+     * @param accessToken JWT to verify.
+     * @return the verified claims, or empty if no visa public key is configured or the signature
+     *     doesn't match it.
+     */
+    private Optional<Claims> getClaimsIfVisaKeyMatches(String accessToken) {
+        if (!Files.isReadable(Path.of(visaPublicKeyPath))) {
+            return Optional.empty();
+        }
+        try {
+            String visaPublicKey = Files.readString(Path.of(visaPublicKeyPath));
+            return Optional.of(Clearinghouse.INSTANCE.verifyAndGetClaimsWithPEMPublicKey(accessToken, visaPublicKey));
+        } catch (IOException | GeneralSecurityException | SignatureException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Verifies a JWT's signature against the configured passport public key, falling back to a key
+     * resolved from the OpenID configuration's JWKS endpoint only when no local key is configured.
+     * Unlike the visa key check, a configured key that doesn't match is a genuine signature failure
+     * and is left to propagate rather than silently falling back.
+     *
+     * @param accessToken JWT to verify.
+     * @return the verified claims.
+     * @throws JwtException if the signature doesn't verify against either key source.
+     */
+    private Claims getPassportClaims(String accessToken) {
+        try {
+            if (Files.isReadable(Path.of(passportPublicKeyPath))) {
+                String passportPublicKey = Files.readString(Path.of(passportPublicKeyPath));
+                return Clearinghouse.INSTANCE.verifyAndGetClaimsWithPEMPublicKey(accessToken, passportPublicKey);
+            }
+        } catch (IOException | GeneralSecurityException e) {
+            throw new JwtException("Could not verify token against the configured passport public key", e);
+        }
+        return Clearinghouse.INSTANCE.verifyAndGetClaimsWithOidcUrl(accessToken, openIDConfigurationURL);
+    }
 
 }
