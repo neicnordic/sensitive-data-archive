@@ -157,7 +157,10 @@ public class AAIService {
         try {
             String visaPublicKey = Files.readString(Path.of(visaPublicKeyPath));
             return Optional.of(Clearinghouse.INSTANCE.verifyAndGetClaimsWithPEMPublicKey(accessToken, visaPublicKey));
-        } catch (IOException | GeneralSecurityException | SignatureException e) {
+        } catch (SignatureException e) {
+            log.debug("Token did not verify against the configured visa public key, trying it as a passport-scoped access token instead", e);
+            return Optional.empty();
+        } catch (IOException | GeneralSecurityException e) {
             return Optional.empty();
         }
     }
