@@ -47,6 +47,7 @@ services:
     volumes:
       - ../../sda-doa/test/mock_auth.py:/mock_auth.py
       - client_certs:/client_certs
+      - encryption_files:/test
     command: >
       sh -c "pip install --upgrade pip && pip install aiohttp Authlib && python -u /mock_auth.py 0.0.0.0 8000"
 
@@ -119,6 +120,8 @@ services:
       - BROKER_VALIDATE=false
       - OPENID_CONFIGURATION_URL=http://mockauth:8000/openid-configuration
       - USERINFO_ENDPOINT_URL=http://mockauth:8000/userinfo
+      - PASSPORT_PUBLIC_KEY_PATH=test/passport.pem
+      - VISA_PUBLIC_KEY_PATH=test/visa.pem
       - CRYPT4GH_PRIVATE_KEY_PATH=test/crypt4gh.sec.pem
       - CRYPT4GH_PRIVATE_KEY_PASSWORD_PATH=test/crypt4gh.pass
       - OUTBOX_TYPE=S3
