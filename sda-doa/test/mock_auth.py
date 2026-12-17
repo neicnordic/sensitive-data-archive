@@ -2,27 +2,53 @@
 
 from aiohttp import web
 from authlib.jose import jwt, JsonWebKey
-from cryptography.hazmat.backends import default_backend
-from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric import rsa
 import os
+import time
+
+def read_file_with_retry(path, timeout=30):
+    """Read a file written by ./0.make_auth_keys.sh, which runs as a separate, concurrently
+    started container and may not have written it yet."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            with open(path, 'rb') as f:
+                return f.read()
+        except FileNotFoundError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.2)
+
+
+def load_signing_key(private_key_path, kid):
+    """Load the private key ./0.make_auth_keys.sh generated, and return it alongside its public
+    JWK, derived from the same key material so the /jwk endpoint always matches what actually
+    signs the tokens."""
+    private_key_pem = read_file_with_retry(private_key_path)
+    private_key_obj = JsonWebKey.import_key(private_key_pem, {'kty': 'RSA', 'kid': kid, 'use': 'sig'})
+    public_jwk = JsonWebKey.import_key(private_key_obj.get_public_key(), {'kty': 'RSA', 'kid': kid, 'use': 'sig'}).as_dict()
+    return private_key_obj, public_jwk
 
 
 def generate_token():
-    """Generate RSA Key pair to be used to sign token and the JWT Token itself."""
+    """Generate the JWT tokens used by the tests, signed with the key pairs ./0.make_auth_keys.sh
+    generates."""
     issuer_url = os.getenv('ISSUER_URL', 'http://localhost:8000')
-    private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048, backend=default_backend())
-    public_key = private_key.public_key().public_bytes(encoding=serialization.Encoding.PEM,
-                                                       format=serialization.PublicFormat.SubjectPublicKeyInfo)
-    pem = private_key.private_bytes(encoding=serialization.Encoding.PEM,
-                                    format=serialization.PrivateFormat.TraditionalOpenSSL,
-                                    encryption_algorithm=serialization.NoEncryption())
+
+    passport_key, passport_jwk = load_signing_key('/test/passport_private.pem', 'rsa1')
+    visa_key, visa_jwk = load_signing_key('/test/visa_private.pem', 'rsa2')
+
     # we set no `exp` and other claims as they are optional in a real scenario these should be set
     # See available claims here: https://www.iana.org/assignments/jwt/jwt.xhtml
     # the important claim is the "authorities"
-    header = {
+    passport_header = {
         "jku": f"{issuer_url}/jwk",
         "kid": "rsa1",
+        "alg": "RS256",
+        "typ": "JWT"
+    }
+    visa_header = {
+        "jku": f"{issuer_url}/jwk",
+        "kid": "rsa2",
         "alg": "RS256",
         "typ": "JWT"
     }
@@ -120,50 +146,46 @@ def generate_token():
         "exp": 99999999999,
         "jti": "2b322848-506b-492c-914f-47f9da967cdd"
     }
-    public_jwk = JsonWebKey.import_key(public_key, {'kty': 'RSA', 'kid': 'rsa1', 'use': 'sig'}).as_dict()
-    private_key_obj = JsonWebKey.import_key(pem, {'kty': 'RSA', 'kid': 'rsa1', 'use': 'sig'})
-    passport_scoped_access_token_encoded = jwt.encode(header, passport_scoped_access_token_payload, private_key_obj).decode('utf-8')
-    empty_encoded = jwt.encode(header, empty_payload, private_key_obj).decode('utf-8')
-    visa_terms_encoded = jwt.encode(header, visa_terms, private_key_obj).decode('utf-8')
-    visa_status_encoded = jwt.encode(header, visa_status, private_key_obj).decode('utf-8')
-    visa_dataset1_encoded = jwt.encode(header, visa_dataset1, private_key_obj).decode('utf-8')
-    visa_dataset2_encoded = jwt.encode(header, visa_dataset2, private_key_obj).decode('utf-8')
-    visa_dataset_gdi_encoded = jwt.encode(header, visa_dataset_gdi, private_key_obj).decode('utf-8')
-    return (public_jwk, passport_scoped_access_token_encoded, empty_encoded, visa_terms_encoded, visa_status_encoded,
-            visa_dataset1_encoded, visa_dataset2_encoded, visa_dataset_gdi_encoded)
+    passport_scoped_access_token_encoded = jwt.encode(passport_header, passport_scoped_access_token_payload, passport_key).decode('utf-8')
+    empty_encoded = jwt.encode(passport_header, empty_payload, passport_key).decode('utf-8')
+    visa_terms_encoded = jwt.encode(visa_header, visa_terms, visa_key).decode('utf-8')
+    visa_status_encoded = jwt.encode(visa_header, visa_status, visa_key).decode('utf-8')
+    visa_dataset1_encoded = jwt.encode(visa_header, visa_dataset1, visa_key).decode('utf-8')
+    visa_dataset2_encoded = jwt.encode(visa_header, visa_dataset2, visa_key).decode('utf-8')
+    visa_dataset_gdi_encoded = jwt.encode(visa_header, visa_dataset_gdi, visa_key).decode('utf-8')
+    return (passport_jwk, visa_jwk, passport_scoped_access_token_encoded, empty_encoded, visa_terms_encoded,
+            visa_status_encoded, visa_dataset1_encoded, visa_dataset2_encoded, visa_dataset_gdi_encoded)
 
 
 DATA = generate_token()
 
 
 async def jwk_response(request):
-    """Mock JSON Web Key server."""
-    keys = [DATA[0]]
-    keys[0]['kid'] = 'rsa1'
+    """Mock JSON Web Key server, serving both the passport and the visa key."""
     data = {
-        "keys" : keys
+        "keys": [DATA[0], DATA[1]]
     }
     return web.json_response(data)
 
 
 async def tokens_response(request):
     """Serve generated tokens."""
-    data = [DATA[1], DATA[2], DATA[6]]
+    data = [DATA[2], DATA[3], DATA[7]]
     return web.json_response(data)
 
 
 async def userinfo(request):
     """Mock an authentication to ELIXIR AAI for GA4GH claims."""
-    if request.headers.get('Authorization').split(' ')[1] == DATA[2]:
+    if request.headers.get('Authorization').split(' ')[1] == DATA[3]:
         data = {}
     else:
         data = {
             "ga4gh_passport_v1": [
-                DATA[3],
                 DATA[4],
                 DATA[5],
                 DATA[6],
-                DATA[7]
+                DATA[7],
+                DATA[8]
             ]
         }
     return web.json_response(data)

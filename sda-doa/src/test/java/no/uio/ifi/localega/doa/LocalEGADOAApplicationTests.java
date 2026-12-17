@@ -96,6 +96,49 @@ class LocalEGADOAApplicationTests {
     }
 
     @Test
+    void testMetadataDatasetsValidVisaToken() {
+        HttpResponse<JsonNode> response = Unirest.get(doaUrl + "/metadata/datasets").header(HttpHeaders.AUTHORIZATION, "Bearer " + validVisaToken).asJson();
+        int status = response.getStatus();
+        Assertions.assertEquals(HttpStatus.OK.value(), status);
+        JSONArray datasets = response.getBody().getArray();
+        Assertions.assertEquals(1, datasets.length());
+        Assertions.assertEquals("EGAD00010000919", datasets.getString(0));
+    }
+
+    @SneakyThrows
+    @Test
+    void testMetadataDatasetsValidToken_failsWhenPassportPublicKeyIsWrong() {
+        // Temporarily swaps the passport public key file for the (different) visa key: the
+        // passport-scoped access token is signed by neither, so this proves a wrong key
+        // correctly fails verification instead of being silently accepted.
+        File passportKeyFile = new File("/test/passport.pem");
+        byte[] realPassportKey = FileUtils.readFileToByteArray(passportKeyFile);
+        FileUtils.writeByteArrayToFile(passportKeyFile, FileUtils.readFileToByteArray(new File("/test/visa.pem")));
+        try {
+            int status = Unirest.get(doaUrl + "/metadata/datasets").header(HttpHeaders.AUTHORIZATION, "Bearer " + validPassportScopedAccessToken).asJson().getStatus();
+            Assertions.assertEquals(HttpStatus.UNAUTHORIZED.value(), status);
+        } finally {
+            FileUtils.writeByteArrayToFile(passportKeyFile, realPassportKey);
+        }
+    }
+
+    @SneakyThrows
+    @Test
+    void testMetadataDatasetsValidVisaToken_failsWhenVisaPublicKeyIsWrong() {
+        // Same as testMetadataDatasetsValidToken_failsWhenPassportPublicKeyIsWrong() above, but
+        // swaps the visa public key for the passport key instead.
+        File visaKeyFile = new File("/test/visa.pem");
+        byte[] realVisaKey = FileUtils.readFileToByteArray(visaKeyFile);
+        FileUtils.writeByteArrayToFile(visaKeyFile, FileUtils.readFileToByteArray(new File("/test/passport.pem")));
+        try {
+            int status = Unirest.get(doaUrl + "/metadata/datasets").header(HttpHeaders.AUTHORIZATION, "Bearer " + validVisaToken).asJson().getStatus();
+            Assertions.assertEquals(HttpStatus.UNAUTHORIZED.value(), status);
+        } finally {
+            FileUtils.writeByteArrayToFile(visaKeyFile, realVisaKey);
+        }
+    }
+
+    @Test
     void testMetadataFilesNoToken() {
         int status = Unirest.get(doaUrl + "/metadata/datasets/EGAD00010000919/files").asJson().getStatus();
         Assertions.assertEquals(HttpStatus.UNAUTHORIZED.value(), status);
