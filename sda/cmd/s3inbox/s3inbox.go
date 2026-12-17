@@ -26,9 +26,9 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/brokerconfig/v2"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database/postgres"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/userauth"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2/rabbitmq"
-	configv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2/rabbitmq"
+	configv2 "github.com/neicnordic/sensitive-data-archive/v4/pkg/config/v2"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/observability"
 	log "github.com/sirupsen/logrus"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/aws/aws-sdk-go-v2/otelaws" // nolint: staticcheck
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gorilla/mux/otelmux"

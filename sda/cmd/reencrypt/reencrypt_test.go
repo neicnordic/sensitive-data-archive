@@ -19,7 +19,7 @@ import (
 	"github.com/neicnordic/crypt4gh/streaming"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/config"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/helper"
-	re "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt"
+	re "github.com/neicnordic/sensitive-data-archive/v4/pkg/reencrypt"
 	log "github.com/sirupsen/logrus"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"

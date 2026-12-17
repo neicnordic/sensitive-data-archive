@@ -61,39 +61,44 @@ jobs:
               - "!.github/integration/mirror-images.txt" # read only by check_mirror, which always runs
               - ".github/workflows/pr_build_and_test_images.yml"
               - "!**/*.md"
+            sda-code: &sda-code
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
             postgres:
               - *all
               - "postgresql/**"
             federation:
               - *all
-              - "sda/**"
+              - *sda-code
               - "rabbitmq/**"
             sda:
               - *all
-              - "sda/**"
+              - *sda-code
               - "postgresql/**"
               - "rabbitmq/**"
               - "sda-sftp-inbox/**"
             sync:
               - *all
-              - "sda/**"
+              - *sda-code
               - "postgresql/**"
               - "rabbitmq/**"
             validator:
               - *all
-              - "sda/**"
+              - *sda-code
               - "postgresql/**"
               - "rabbitmq/**"
               - "sda-validator/orchestrator/**"
             download:
               - *all
-              - "sda/**"
+              - *sda-code
               - "postgresql/**"
               - "sda-download/**"
               - "Makefile"
             download-v2:
               - *all
-              - "sda/**"
+              - *sda-code
               - "postgresql/**"
             doa:
               - *all
@@ -107,7 +112,7 @@ jobs:
               - *all
               - "charts/**"
               - "Makefile" # k3d.sh creates the cluster with make
-              - "sda/**"
+              - *sda-code
               - "postgresql/**"
               - "rabbitmq/**"
               - "sda-download/**"
@@ -128,7 +133,7 @@ jobs:
               - "!**/*.md"
             unit-sda:
               - *code
-              - "sda/**"
+              - *sda-code
               - "postgresql/initdb.d/**" # sda/internal/database/postgres/db_test.go mounts it
             unit-download:
               - *code
@@ -148,7 +153,7 @@ jobs:
             lint-sda:
               - *code
               - ".golangci.yml"
-              - "sda/**"
+              - *sda-code
             lint-download:
               - *code
               - ".golangci.yml"
@@ -178,6 +183,8 @@ jobs:
         include:
           - name: "SDA Services"
             path: "sda"
+            context: "."
+            file: "sda/Dockerfile"
             image-tag-suffix: ""
 
           - name: "Validator Orchestrator"
@@ -218,7 +225,8 @@ jobs:
       - name: Build ${{ matrix.name }} container
         uses: docker/build-push-action@v7
         with:
-          context: ./${{ matrix.path }}
+          context: ${{ matrix.context || format('./{0}', matrix.path) }}
+          file: ${{ matrix.file || 'Dockerfile' }}
           push: true
           provenance: false
           tags: |

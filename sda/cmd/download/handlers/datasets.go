@@ -9,7 +9,7 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/database"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/middleware"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/observability"
 )
 
 // hasDatasetAccess checks if the user has access to a specific dataset.

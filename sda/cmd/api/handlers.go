@@ -27,9 +27,9 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/inboxpath"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
-	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt"
+	broker "github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/reencrypt"
 	"go.opentelemetry.io/otel/attribute"
 	oteltrace "go.opentelemetry.io/otel/trace"
 )

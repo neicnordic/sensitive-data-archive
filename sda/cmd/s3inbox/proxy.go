@@ -24,8 +24,8 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/helper"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/userauth"
-	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
-	observability2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	broker "github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2"
+	observability2 "github.com/neicnordic/sensitive-data-archive/v4/pkg/observability"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.opentelemetry.io/otel/attribute"
 )

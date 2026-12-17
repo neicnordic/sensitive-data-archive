@@ -10,7 +10,7 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/inboxpath"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/mocks"
-	brokerv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
+	brokerv2 "github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"

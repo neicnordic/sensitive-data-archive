@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/middleware"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/observability"
 )
 
 // DrsObject represents a GA4GH DRS object response.

@@ -127,16 +127,20 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version: ${{ env.go-version }}
-          cache-dependency-path: sda/go.sum
+          cache-dependency-path: |
+            go.sum
+            sda/go.sum
         id: go
 
       - name: Get dependencies
         run: |
+          go get -v -t ./...
           cd sda
           go get -v -t ./...
           go get -v -t -tags=visas ./cmd/download/...
       - name: Test
         run: |
+          go test -v -coverprofile=coverage.txt -covermode=atomic ./...
           cd sda
           go test -v -coverprofile=coverage.txt -covermode=atomic ./...
 
@@ -150,7 +154,7 @@ jobs:
         uses: codecov/codecov-action@v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
-          files: ./sda/coverage.txt
+          files: ./coverage.txt,./sda/coverage.txt
           disable_search: true
           flags: unittests
           fail_ci_if_error: false

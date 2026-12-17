@@ -15,7 +15,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/observability"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/observability"
 	log "github.com/sirupsen/logrus"
 
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/config"
@@ -25,8 +25,8 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/reencrypt"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/visa"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/audit"
-	internalconfig "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2"
+	internalconfig "github.com/neicnordic/sensitive-data-archive/v4/pkg/config/v2"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/storage/v2"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
 )
 

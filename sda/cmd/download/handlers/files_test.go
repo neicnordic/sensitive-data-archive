@@ -15,7 +15,7 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/middleware"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/reencrypt"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/audit"
-	re "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/reencrypt"
+	re "github.com/neicnordic/sensitive-data-archive/v4/pkg/reencrypt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/grpc"

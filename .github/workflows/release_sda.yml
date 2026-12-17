@@ -60,6 +60,12 @@ jobs:
             exit 1
           fi
 
+          LIBRARY_MODULE_PATH=$(awk '$1 == "module" { print $2 }' go.mod)
+          if [[ "$LIBRARY_MODULE_PATH" != "github.com/neicnordic/sensitive-data-archive/v${TARGET_VERSION%%.*}" ]]; then
+            echo "Library module path $LIBRARY_MODULE_PATH does not match release major version ${TARGET_VERSION%%.*}"
+            exit 1
+          fi
+
           CHANGELOG_VERSION=$(
             grep -E '^## \[[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?\]' sda/CHANGELOG.md \
             | head -n1 \
@@ -153,6 +159,8 @@ jobs:
         include:
           - name: "SDA Services"
             path: "sda"
+            context: "."
+            file: "sda/Dockerfile"
             image-tag-suffix: ""
 
           - name: "Validator Orchestrator"
@@ -201,7 +209,8 @@ jobs:
       - name: Build ${{ matrix.name }} container
         uses: docker/build-push-action@v7
         with:
-          context: ./${{ matrix.path }}
+          context: ${{ matrix.context || format('./{0}', matrix.path) }}
+          file: ${{ matrix.file || 'Dockerfile' }}
           push: true
           provenance: false
           tags: |

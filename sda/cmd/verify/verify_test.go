@@ -19,8 +19,8 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/mocks"
-	brokerv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/storage/v2/storageerrors"
+	brokerv2 "github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/storage/v2/storageerrors"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 )

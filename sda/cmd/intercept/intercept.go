@@ -14,9 +14,9 @@ import (
 
 	interceptconfig "github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/intercept/config"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/brokerconfig/v2"
-	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2/rabbitmq"
-	configv2 "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/config/v2"
+	broker "github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2"
+	"github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2/rabbitmq"
+	configv2 "github.com/neicnordic/sensitive-data-archive/v4/pkg/config/v2"
 
 	log "github.com/sirupsen/logrus"
 )

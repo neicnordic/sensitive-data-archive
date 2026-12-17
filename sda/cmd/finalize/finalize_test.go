@@ -18,7 +18,7 @@ import (
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/mocks"
-	broker "github.com/neicnordic/sensitive-data-archive/sda/v4/pkg/broker/v2"
+	broker "github.com/neicnordic/sensitive-data-archive/v4/pkg/broker/v2"
 
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"

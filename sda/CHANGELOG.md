@@ -14,7 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - download: audit logging is on by default (`audit.required` now defaults to `true`), so deployments that kept the default start writing `"type":"audit"` lines to stdout; with `audit.required: false` the service logs a warning at startup, and with `app.environment: production` it refuses to start
-- Go packages: use module path `github.com/neicnordic/sensitive-data-archive/sda/v4` and release module tags as `sda/v4.x.y`.
+- Go libraries: use module path `github.com/neicnordic/sensitive-data-archive/v4`; SDA services remain in `github.com/neicnordic/sensitive-data-archive/sda/v4`.
 - reencrypt: expose the gRPC package and client configuration to external Go services.
 - storage v2: expose the storage packages to external Go services; existing SDA storage configuration is unchanged.
 - broker v2: expose the broker and RabbitMQ packages for external Go services, with explicit RabbitMQ configuration; existing SDA broker settings remain unchanged.
@@ -30,7 +30,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Add observability package which adds support for tracing and metrics collecting and exporting with OpenTelemetry
-  - See [Observability README.md](pkg/observability/README.md) for additional information
+  - See [Observability README.md](../pkg/observability/README.md) for additional information
   - Add OpenTelemetry instrumentation for the PostgreSQL database connection
   - Add support for injecting/extracting trace headers on the broker rabbitmq to support distributed tracing
   - Add tracing in the storage reader/writer libraries for s3 and posix
