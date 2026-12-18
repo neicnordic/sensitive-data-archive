@@ -313,7 +313,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: ${{ matrix.context || format('./{0}', matrix.path) }}
-          file: ${{ matrix.file || 'Dockerfile' }}
+          file: ${{ matrix.file || '' }}
           push: true
           provenance: false
           tags: |
