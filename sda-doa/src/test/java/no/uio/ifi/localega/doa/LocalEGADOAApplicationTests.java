@@ -38,6 +38,8 @@ import java.security.PrivateKey;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 @Slf4j
@@ -92,8 +94,7 @@ class LocalEGADOAApplicationTests {
         int status = response.getStatus();
         Assertions.assertEquals(HttpStatus.OK.value(), status);
         JSONArray datasets = response.getBody().getArray();
-        Assertions.assertEquals(1, datasets.length());
-        Assertions.assertEquals("EGAD00010000919", datasets.getString(0));
+        Assertions.assertEquals(Set.of("EGAD00010000919", "EGAD00010000921"), new HashSet<>(datasets.toList()));
     }
 
     @Test
