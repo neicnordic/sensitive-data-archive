@@ -61,7 +61,7 @@ if [ "$SKIP_BUILD" = true ]; then
     echo "Skipping build (--no-build)."
 else
     echo "Building sda image..."
-    docker build -t "$IMAGE" --build-arg GOLANG_VERSION=1.25 --network=host -f sda/Dockerfile sda/
+    docker build -t "$IMAGE" --build-arg GOLANG_VERSION=1.25 --network=host -f sda/Dockerfile .
 fi
 
 echo "Cleaning old image from k3d and importing fresh..."

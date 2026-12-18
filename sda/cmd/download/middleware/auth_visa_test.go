@@ -17,7 +17,7 @@ import (
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/lestrrat-go/jwx/v4/jwt"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/visa"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/download/visa"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

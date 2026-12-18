@@ -15,9 +15,9 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
-	"github.com/neicnordic/sensitive-data-archive/internal/broker"
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
-	"github.com/neicnordic/sensitive-data-archive/internal/schema"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/broker"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
 
 	log "github.com/sirupsen/logrus"
 )

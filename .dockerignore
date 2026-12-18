@@ -1,0 +1,9 @@
+**
+!.github
+!.github/**
+!go.mod
+!go.sum
+!pkg
+!pkg/**
+!sda
+!sda/**

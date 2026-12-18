@@ -5,6 +5,7 @@ help:
 	@echo 'In-depth description of how to use this Makefile can be found in the README.md'
 
 bootstrap: go-version-check docker-version-check
+		@go get ./...
 		@for dir in sda sda-download; do \
 			cd $$dir; \
 			go get ./...; \
@@ -25,7 +26,7 @@ build-postgresql:
 build-rabbitmq:
 	@cd rabbitmq && docker build -t ghcr.io/neicnordic/sensitive-data-archive:PR$$(date +%F)-rabbitmq .
 build-sda:
-	@cd sda && docker build -t ghcr.io/neicnordic/sensitive-data-archive:PR$$(date +%F) .
+	@docker build -f sda/Dockerfile -t ghcr.io/neicnordic/sensitive-data-archive:PR$$(date +%F) .
 build-sda-download:
 	@cd sda-download && docker build -t ghcr.io/neicnordic/sensitive-data-archive:PR$$(date +%F)-download .
 build-sda-sftp-inbox:
@@ -253,7 +254,8 @@ benchmark-download-validated:
 # lint go code
 lint-all: lint-sda lint-sda-download lint-sda-admin
 lint-sda:
-	@echo 'Running golangci-lint in the `sda` folder'
+	@echo 'Running golangci-lint in the public libraries and `sda` folders'
+	@golangci-lint run
 	@cd sda && golangci-lint run
 lint-sda-download:
 	@echo 'Running golangci-lint in the `sda-download` folder'
@@ -265,6 +267,7 @@ lint-sda-admin:
 # run static code tests
 test-all: test-sda test-sda-download test-sda-sftp-inbox
 test-sda:
+	@go test ./... -count=1
 	@cd sda && go test ./... -count=1
 test-sda-download:
 	@cd sda-download && go test ./... -count=1

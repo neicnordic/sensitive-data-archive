@@ -14,7 +14,7 @@ This file is for AI coding agents (Claude Code reads it through `CLAUDE.md`; Cod
 * Unit tests per module: `make test-sda`, `make test-sda-download`, `make test-sda-admin` (each runs `go test ./... -count=1`), and `make test-sda-sftp-inbox` for the Java inbox.
   For the validator orchestrator, run `go test ./...` in `sda-validator/orchestrator/`.
   The full `sda-doa` (Java) suite needs its integration stack: `make integrationtest-sda-doa-posix` or `make integrationtest-sda-doa-s3`.
-* Some `sda` packages start containers from `TestMain` and need a running Docker daemon: `internal/database/postgres` (PostgreSQL), `internal/broker` and `cmd/syncapi` (RabbitMQ), and `internal/userauth` (a Python mock OIDC server).
+* Some `sda` packages start containers from `TestMain` and need a running Docker daemon: `internal/database/postgres` (PostgreSQL), `pkg/broker` and `cmd/syncapi` (RabbitMQ), and `internal/userauth` (a Python mock OIDC server).
   `make test-sda-sftp-inbox` runs Maven in Docker too.
 * CI also runs the download service with the `visas` build tag: `go test -tags=visas ./cmd/download/...` in `sda/`.
 * Lint: `make lint-sda`, `make lint-sda-download`, `make lint-sda-admin`, and `golangci-lint run --timeout 5m` in `sda-validator/orchestrator/`.

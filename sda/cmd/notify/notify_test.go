@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	smtpmock "github.com/mocktools/go-smtp-mock"
-	"github.com/neicnordic/sensitive-data-archive/internal/config"
-	"github.com/neicnordic/sensitive-data-archive/internal/schema"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/config"
+	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/schema"
 	"github.com/rabbitmq/amqp091-go"
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
