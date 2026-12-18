@@ -5,6 +5,7 @@ import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.ConnectionFactory;
 import io.minio.GetObjectArgs;
 import io.minio.MinioClient;
+import io.minio.errors.ErrorResponseException;
 import kong.unirest.HttpResponse;
 import kong.unirest.JsonNode;
 import kong.unirest.Unirest;
@@ -260,6 +261,30 @@ class LocalEGADOAApplicationTests {
             byte[] bytes = IOUtils.toByteArray(crypt4GHInputStream);
             Assertions.assertEquals("2aef808fb42fa7b1ba76cb16644773f9902a3fdc2569e8fdc049f38280c4577e", DigestUtils.sha256Hex(bytes));
         }
+    }
+
+    @SneakyThrows
+    @Test
+    void testPOSIXExportRequestDatasetNotReleased() {
+        if (outboxType.equals("S3")) {
+            Assertions.assertTrue(true);
+            return;
+        }
+        export("EGAD00010000921", true, validPassportScopedAccessToken);
+        File exportedFile = new File("outbox/requester@elixir-europe.org/files/body2.enc");
+        Assertions.assertFalse(exportedFile.exists());
+    }
+
+    @SneakyThrows
+    @Test
+    void testS3ExportRequestDatasetNotReleased() {
+        if (outboxType.equals("POSIX")) {
+            Assertions.assertTrue(true);
+            return;
+        }
+        export("EGAD00010000921", true, validPassportScopedAccessToken);
+        Assertions.assertThrows(ErrorResponseException.class, () ->
+                getMinioClient().getObject(GetObjectArgs.builder().bucket("lega").object("requester@elixir-europe.org/body2.enc").build()));
     }
 
     @SneakyThrows
