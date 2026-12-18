@@ -1,4 +1,6 @@
 **
+!.github
+!.github/**
 !go.mod
 !go.sum
 !pkg
