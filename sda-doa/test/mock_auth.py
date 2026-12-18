@@ -146,6 +146,22 @@ def generate_token():
         "exp": 99999999999,
         "jti": "2b322848-506b-492c-914f-47f9da967cdd"
     }
+    # visa for dataset permissions 3: a dataset that is only 'registered', not yet 'released',
+    # used to verify that export is rejected on release status even with a valid grant
+    visa_dataset_not_released = {
+        "iss": f"{issuer_url}/",
+        "sub": "requester@elixir-europe.org",
+        "ga4gh_visa_v1": {
+            "type": "ControlledAccessGrants",
+            "value": "https://www.ebi.ac.uk/ega/EGAD00010000921",
+            "source": "https://ga4gh.org/duri/no_org",
+            "by": "dac",
+            "asserted": 1568699331
+        },
+        "iat": 1571144438,
+        "exp": 99999999999,
+        "jti": "3c441f9a-6c3d-4b2e-9c1a-5f2d7e8b9c10"
+    }
     passport_scoped_access_token_encoded = jwt.encode(passport_header, passport_scoped_access_token_payload, passport_key).decode('utf-8')
     empty_encoded = jwt.encode(passport_header, empty_payload, passport_key).decode('utf-8')
     visa_terms_encoded = jwt.encode(visa_header, visa_terms, visa_key).decode('utf-8')
@@ -153,8 +169,10 @@ def generate_token():
     visa_dataset1_encoded = jwt.encode(visa_header, visa_dataset1, visa_key).decode('utf-8')
     visa_dataset2_encoded = jwt.encode(visa_header, visa_dataset2, visa_key).decode('utf-8')
     visa_dataset_gdi_encoded = jwt.encode(visa_header, visa_dataset_gdi, visa_key).decode('utf-8')
+    visa_dataset_not_released_encoded = jwt.encode(visa_header, visa_dataset_not_released, visa_key).decode('utf-8')
     return (passport_jwk, visa_jwk, passport_scoped_access_token_encoded, empty_encoded, visa_terms_encoded,
-            visa_status_encoded, visa_dataset1_encoded, visa_dataset2_encoded, visa_dataset_gdi_encoded)
+            visa_status_encoded, visa_dataset1_encoded, visa_dataset2_encoded, visa_dataset_gdi_encoded,
+            visa_dataset_not_released_encoded)
 
 
 DATA = generate_token()
@@ -185,7 +203,8 @@ async def userinfo(request):
                 DATA[5],
                 DATA[6],
                 DATA[7],
-                DATA[8]
+                DATA[8],
+                DATA[9]
             ]
         }
     return web.json_response(data)
