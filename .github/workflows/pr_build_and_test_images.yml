@@ -56,63 +56,114 @@ jobs:
           token: "" # git diff instead of the PR files API, which stops at 3000 files
           predicate-quantifier: some-with-excludes
           filters: |
-            all: &all
+            all:
               - ".github/integration/**"
               - "!.github/integration/mirror-images.txt" # read only by check_mirror, which always runs
               - ".github/workflows/pr_build_and_test_images.yml"
               - "!**/*.md"
-            sda-code: &sda-code
+            sda-code:
               - "sda/**"
               - "pkg/**"
               - "go.mod"
               - "go.sum"
             postgres:
-              - *all
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
               - "postgresql/**"
             federation:
-              - *all
-              - *sda-code
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "rabbitmq/**"
             sda:
-              - *all
-              - *sda-code
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "postgresql/**"
               - "rabbitmq/**"
               - "sda-sftp-inbox/**"
             sync:
-              - *all
-              - *sda-code
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "postgresql/**"
               - "rabbitmq/**"
             validator:
-              - *all
-              - *sda-code
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "postgresql/**"
               - "rabbitmq/**"
               - "sda-validator/orchestrator/**"
             download:
-              - *all
-              - *sda-code
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "postgresql/**"
               - "sda-download/**"
               - "Makefile"
             download-v2:
-              - *all
-              - *sda-code
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "postgresql/**"
             doa:
-              - *all
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
               - "postgresql/**"
               - "rabbitmq/**"
               - "sda-doa/**"
             sftp-inbox:
-              - *all
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
               - "sda-sftp-inbox/**"
             charts:
-              - *all
+              - ".github/integration/**"
+              - "!.github/integration/mirror-images.txt"
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - "!**/*.md"
               - "charts/**"
               - "Makefile" # k3d.sh creates the cluster with make
-              - *sda-code
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "postgresql/**"
               - "rabbitmq/**"
               - "sda-download/**"
@@ -126,44 +177,80 @@ jobs:
           token: ""
           predicate-quantifier: some-with-excludes
           filters: |
-            code: &code
+            code:
               - ".github/workflows/pr_build_and_test_images.yml"
               - ".github/workflows/pr_code_tests.yml"
               - ".github/workflows/pr_code_linter.yml"
               - "!**/*.md"
             unit-sda:
-              - *code
-              - *sda-code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
               - "postgresql/initdb.d/**" # sda/internal/database/postgres/db_test.go mounts it
             unit-download:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - "sda-download/**"
             unit-admin:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - "sda-admin/**"
             unit-validator:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - "sda-validator/orchestrator/**"
             unit-sftp-inbox:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - "sda-sftp-inbox/**"
             unit-doa:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - "sda-doa/**"
             lint-sda:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - ".golangci.yml"
-              - *sda-code
+              - "sda/**"
+              - "pkg/**"
+              - "go.mod"
+              - "go.sum"
             lint-download:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - ".golangci.yml"
               - "sda-download/**"
             lint-admin:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - ".golangci.yml"
               - "sda-admin/**"
             lint-validator:
-              - *code
+              - ".github/workflows/pr_build_and_test_images.yml"
+              - ".github/workflows/pr_code_tests.yml"
+              - ".github/workflows/pr_code_linter.yml"
+              - "!**/*.md"
               - ".golangci.yml"
               - "sda-validator/orchestrator/**"
 
