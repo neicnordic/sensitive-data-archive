@@ -16,7 +16,6 @@ import (
 
 	mapperconf "github.com/neicnordic/sensitive-data-archive/sda/v4/cmd/mapper/config"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/brokerconfig/v2"
-	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/config"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/database/postgres"
 	"github.com/neicnordic/sensitive-data-archive/sda/v4/internal/inboxpath"
