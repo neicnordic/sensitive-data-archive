@@ -81,13 +81,11 @@ func VerifyJWT(o OIDCDetails, token string) (jwt.Token, error) {
 		// we try with RSA256 which is in most of the providers out there
 		verifiedToken, err = jwt.Parse([]byte(token), jwt.WithKey(jwa.RS256, key), jwt.WithVerifyAuto(nil, jwk.WithHTTPClient(request.Client)))
 		if err != nil {
-			log.Errorf("failed to verify token as RSA256 signature of token %s, %s", token, err)
+			log.Errorf("failed to parse token as RSA256: %v", err)
 
 			return nil, err
 		}
 	}
-	log.Debug(verifiedToken)
-	log.Debug("JWT signature verified")
 
 	return verifiedToken, nil
 }
@@ -264,21 +262,20 @@ func validateVisa(visa string) (jwt.Token, bool) {
 		return nil, false
 	}
 	wl := config.Config.OIDC.Whitelist
-	log.Debugf("whitelist: %v", wl)
 
 	// Verify visa signature
 	var verifiedVisa jwt.Token
 	if wl != nil {
 		verifiedVisa, err = jwt.Parse([]byte(visa), jwt.WithVerifyAuto(nil, jwk.WithHTTPClient(request.Client), jwk.WithFetchWhitelist(wl)))
 		if err != nil {
-			log.Errorf("failed to verify token signature of token %s, %s", visa, err)
+			log.Errorf("failed to verify token signature: %v", err)
 
 			return nil, false
 		}
 	} else {
 		verifiedVisa, err = VerifyJWT(o, visa)
 		if err != nil {
-			log.Errorf("failed to verify token signature of token %s, %s", visa, err)
+			log.Errorf("failed to verify token signature: %v", err)
 
 			return nil, false
 		}
