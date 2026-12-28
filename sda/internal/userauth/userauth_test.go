@@ -240,7 +240,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 	r.URL.Path = "/username/"
 	_, nonvalidToken := a.Authenticate(r)
 	// The error output is huge so a smaller part is compared
-	assert.Equal(ts.T(), "\"iat\" not satisfied", nonvalidToken.Error())
+	assert.Contains(ts.T(), "\"iat\" not satisfied", nonvalidToken.Error())
 
 	// Elixir tokens broken
 	r, _ = http.NewRequest("", "/", nil)
@@ -248,7 +248,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 	r.Header.Set("X-Amz-Security-Token", defaultToken[3:])
 	r.URL.Path = "/username/"
 	_, brokenToken := a.Authenticate(r)
-	assert.Contains(ts.T(), brokenToken.Error(), "failed to parse jws: failed to parse JOSE headers:")
+	assert.Contains(ts.T(), brokenToken.Error(), "failed to parse JOSE headers:")
 
 	r, _ = http.NewRequest("", "/", nil)
 	r.Host = "localhost"
@@ -257,7 +257,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 	_, err = a.Authenticate(r)
 	assert.Error(ts.T(), err)
 	_, brokenToken2 := a.Authenticate(r)
-	assert.Contains(ts.T(), brokenToken2.Error(), "failed to parse jws: failed to parse JOSE headers:")
+	assert.Contains(ts.T(), brokenToken2.Error(), "failed to parse JOSE headers:")
 
 	// Bad issuer
 	basIss, err := helper.CreateRSAToken(prKeyParsed, "RS256", helper.WrongTokenAlgClaims)

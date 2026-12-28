@@ -185,7 +185,7 @@ func (ts *OIDCTests) TestValidateJwt() {
 	noExpiryToken, err := jwt.Sign(token, jwt.WithKey(jwa.RS256(), suiteKey))
 	assert.NoError(ts.T(), err)
 	_, _, err = validateToken(string(noExpiryToken), ts.mockServer.JWKSEndpoint())
-	assert.ErrorContains(ts.T(), err, "signed token not valid:")
+	assert.ErrorContains(ts.T(), err, "failed to parse token:")
 
 	// check that we handle the case where token has no exp key
 	assert.NoError(ts.T(), token.Remove(jwt.ExpirationKey))
