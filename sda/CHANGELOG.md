@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - download: a visa signed with a key missing from the cached JWKS (e.g. after issuer key rotation) triggers one refetch of that `jku`, at most once per minute; if the key still cannot be looked up, the authentication result is not cached and no session cookie is set; a `jku` whose fetch failed is not fetched again for a minute
+- auth: Remove logging of jwt when it fails to parse
+- sda-download: Remove logging of jwt when it fails to parse, and remove debug log logging parsed token
 
 ## [4.1.0] - 2026-11-03
 

@@ -220,7 +220,7 @@ func validateToken(rawJwt, jwksURL string) (*jwt.Token, string, error) {
 		jwt.WithMinDelta(10*time.Second, jwt.ExpirationKey, jwt.IssuedAtKey),
 	)
 	if err != nil {
-		return nil, "", fmt.Errorf("signed token not valid: %s, (token was %s)", err.Error(), rawJwt)
+		return nil, "", fmt.Errorf("failed to parse token: %v", err.Error())
 	}
 
 	exp, ok := token.Expiration()
