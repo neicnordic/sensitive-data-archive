@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `global.downloadV2.visa.httpTimeout` sets the timeout in seconds for download v2 requests to the userinfo, OIDC discovery and visa JWKS endpoints (default `30`)
+
 ### Changed
 - `global.downloadV2.audit.required` defaults to `true`, so download v2 writes audit events unless it is set to `false`; with `global.environment: production`, `false` stops the service from starting
   - `helm upgrade --reuse-values` keeps the old default (`false`) for releases installed from 5.1.0 or earlier; set `global.downloadV2.audit.required: true` explicitly or upgrade with `--reset-then-reuse-values`

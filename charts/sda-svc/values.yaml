@@ -392,6 +392,8 @@ global:
       validateAsserted: true
       # @param global.downloadV2.visa.allowInsecureJku allow HTTP (non-TLS) JKU URLs in trusted issuers (testing only)
       allowInsecureJku: false
+      # @param global.downloadV2.visa.httpTimeout timeout in seconds for userinfo, OIDC discovery and JWKS requests, also used for opaque token auth when visa is disabled
+      httpTimeout: 30
       cache:
         # @param global.downloadV2.visa.cache.tokenTTL token-keyed cache TTL in seconds
         tokenTTL: 3600
