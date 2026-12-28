@@ -19,7 +19,6 @@ import (
 const (
 	maxUserinfoResponseSize  = 1 << 20 // 1MB
 	maxDiscoveryResponseSize = 1 << 16 // 64KB
-	httpClientTimeout        = 10 * time.Second
 )
 
 // UserinfoClient handles fetching userinfo from OIDC providers.
@@ -33,7 +32,7 @@ type UserinfoClient struct {
 
 // NewUserinfoClient creates a new userinfo client.
 // If userinfoURL is empty, it must be discovered from the OIDC issuer.
-func NewUserinfoClient(userinfoURL string, cacheTTL time.Duration) (*UserinfoClient, error) {
+func NewUserinfoClient(userinfoURL string, cacheTTL, httpTimeout time.Duration) (*UserinfoClient, error) {
 	cache, err := ristretto.NewCache(&ristretto.Config{
 		NumCounters: 1e5,
 		MaxCost:     10000,
@@ -48,7 +47,7 @@ func NewUserinfoClient(userinfoURL string, cacheTTL time.Duration) (*UserinfoCli
 	// restrictedRedirectPolicy() helper to reduce duplication and ensure consistent security policy.
 	return &UserinfoClient{
 		httpClient: &http.Client{
-			Timeout: httpClientTimeout,
+			Timeout: httpTimeout,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) > 0 && req.URL.Host != via[0].URL.Host {
 					return fmt.Errorf("userinfo redirect to different host not allowed: %s", req.URL.Host)
@@ -131,11 +130,11 @@ func (uc *UserinfoClient) FetchUserinfo(accessToken string) (*UserinfoResponse, 
 }
 
 // DiscoverUserinfoURL discovers the userinfo endpoint from an OIDC issuer.
-func DiscoverUserinfoURL(issuerURL string) (string, error) {
+func DiscoverUserinfoURL(issuerURL string, httpTimeout time.Duration) (string, error) {
 	discoveryURL := strings.TrimSuffix(issuerURL, "/") + "/.well-known/openid-configuration"
 
 	client := &http.Client{
-		Timeout: httpClientTimeout,
+		Timeout: httpTimeout,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
 			if len(via) > 0 && req.URL.Host != via[0].URL.Host {
 				return fmt.Errorf("OIDC discovery redirect to different host not allowed: %s", req.URL.Host)

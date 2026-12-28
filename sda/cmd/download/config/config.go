@@ -84,6 +84,7 @@ var (
 	visaCacheValidTTL    int
 	visaCacheUserinfoTTL int
 	visaAllowInsecureJKU bool
+	visaHTTPTimeout      int
 
 	// Application environment
 	appEnvironment string
@@ -648,6 +649,16 @@ func init() {
 				visaAllowInsecureJKU = viper.GetBool(flagName)
 			},
 		},
+		&config.Flag{
+			Name: "visa.http-timeout",
+			RegisterFunc: func(flagSet *pflag.FlagSet, flagName string) {
+				flagSet.Int(flagName, 30, "Timeout in seconds for requests to the OIDC provider (userinfo, discovery) and JWKS endpoints")
+			},
+			Required: false,
+			AssignFunc: func(flagName string) {
+				visaHTTPTimeout = viper.GetInt(flagName)
+			},
+		},
 
 		// Application environment flag
 		&config.Flag{
@@ -952,6 +963,11 @@ func VisaCacheUserinfoTTL() int {
 // This should only be used for testing purposes.
 func VisaAllowInsecureJKU() bool {
 	return visaAllowInsecureJKU
+}
+
+// VisaHTTPTimeout returns the timeout in seconds for requests to the OIDC provider and JWKS endpoints.
+func VisaHTTPTimeout() int {
+	return visaHTTPTimeout
 }
 
 // Environment returns the application environment (e.g. "production", "staging").

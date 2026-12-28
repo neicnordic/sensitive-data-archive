@@ -47,7 +47,7 @@ type jkuRefresh struct {
 }
 
 // NewJWKSCache creates a new JWKS cache with the given trusted issuers.
-func NewJWKSCache(trusted []TrustedIssuer, cacheTTL time.Duration) (*JWKSCache, error) {
+func NewJWKSCache(trusted []TrustedIssuer, cacheTTL, httpTimeout time.Duration) (*JWKSCache, error) {
 	cache, err := ristretto.NewCache(&ristretto.Config{
 		NumCounters: 1e5,
 		MaxCost:     10000,
@@ -64,7 +64,7 @@ func NewJWKSCache(trusted []TrustedIssuer, cacheTTL time.Duration) (*JWKSCache, 
 		refreshes:   make(map[string]*jkuRefresh),
 		lastFailure: make(map[string]time.Time),
 		httpClient: &http.Client{
-			Timeout: httpClientTimeout,
+			Timeout: httpTimeout,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if len(via) > 0 && req.URL.Host != via[0].URL.Host {
 					return fmt.Errorf("JWKS redirect to different host not allowed: %s", req.URL.Host)

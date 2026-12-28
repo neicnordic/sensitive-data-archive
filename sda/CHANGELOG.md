@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- download: `visa.http-timeout` sets the timeout in seconds for requests to the userinfo, OIDC discovery and visa JWKS endpoints (default `30`, previously a fixed 10 seconds)
 - postgresql: the entrypoint logs how long each migration script takes and appends one line per script run to `migration_timings.log` in `PGDATA`
 
 ### Changed
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- download: when the userinfo endpoint does not answer within `visa.http-timeout`, the service responds with `504 Gateway Timeout` instead of `401 Unauthorized`
 - download: a visa signed with a key missing from the cached JWKS (e.g. after issuer key rotation) triggers one refetch of that `jku`, at most once per minute; if the key still cannot be looked up, the authentication result is not cached and no session cookie is set; a `jku` whose fetch failed is not fetched again for a minute
 
 ## [4.1.0] - 2026-11-03

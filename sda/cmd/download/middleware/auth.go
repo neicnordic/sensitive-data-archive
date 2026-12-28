@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -505,13 +506,13 @@ func resolveUserinfoClient(visaValidator *visa.Validator) *visa.UserinfoClient {
 
 	userinfoURL := config.VisaUserinfoURL()
 	if userinfoURL == "" && config.OIDCIssuer() != "" {
-		if discovered, err := visa.DiscoverUserinfoURL(config.OIDCIssuer()); err == nil {
+		if discovered, err := visa.DiscoverUserinfoURL(config.OIDCIssuer(), time.Duration(config.VisaHTTPTimeout())*time.Second); err == nil {
 			userinfoURL = discovered
 		}
 	}
 
 	if userinfoURL != "" {
-		if uc, err := visa.NewUserinfoClient(userinfoURL, time.Duration(config.VisaCacheUserinfoTTL())*time.Second); err == nil {
+		if uc, err := visa.NewUserinfoClient(userinfoURL, time.Duration(config.VisaCacheUserinfoTTL())*time.Second, time.Duration(config.VisaHTTPTimeout())*time.Second); err == nil {
 			return uc
 		}
 	}
@@ -592,6 +593,11 @@ func TokenMiddleware(db DatasetLookup, visaValidator *visa.Validator, auditLogge
 			result, authErr := authenticateStructureBased(rawToken, userinfoClient)
 			if authErr != nil {
 				log.Debugf("authentication failed: %v", authErr)
+				if isUpstreamTimeout(authErr) {
+					abortUpstreamTimeout(c, auditDenied)
+
+					return
+				}
 				c.Header("Content-Type", "application/problem+json")
 				c.JSON(http.StatusUnauthorized, gin.H{
 					"title":  "Unauthorized",
@@ -662,11 +668,17 @@ func TokenMiddleware(db DatasetLookup, visaValidator *visa.Validator, auditLogge
 
 		// Populate visa datasets
 		var visaMinExpiry *time.Time
-		if needsVisa {
+		if needsVisa { // nolint:nestif
 			visaResult, minExp, visaErr := processVisas(c.Request.Context(), visaValidator, authCtx, rawToken)
 			if visaErr != nil {
 				log.Warnf("visa processing failed: %v", visaErr)
 				if permModel == "visa" {
+					if isUpstreamTimeout(visaErr) {
+						abortUpstreamTimeout(c, auditDenied)
+
+						return
+					}
+
 					c.Header("Content-Type", "application/problem+json")
 					c.JSON(http.StatusUnauthorized, gin.H{
 						"title":  "Unauthorized",
@@ -837,6 +849,25 @@ func processVisas(ctx context.Context, vv *visa.Validator, authCtx AuthContext, 
 	}
 
 	return visaResult, minExp, nil
+}
+
+// isUpstreamTimeout reports whether err comes from a timed-out request to the OIDC provider.
+func isUpstreamTimeout(err error) bool {
+	var netErr net.Error
+
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
+}
+
+// abortUpstreamTimeout responds with 504 when the OIDC provider did not answer in time.
+func abortUpstreamTimeout(c *gin.Context, auditDenied func(*gin.Context, int)) {
+	c.Header("Content-Type", "application/problem+json")
+	c.JSON(http.StatusGatewayTimeout, gin.H{
+		"title":  "Gateway Timeout",
+		"status": http.StatusGatewayTimeout,
+		"detail": "The identity provider did not respond in time.",
+	})
+	auditDenied(c, http.StatusGatewayTimeout)
+	c.Abort()
 }
 
 // sha256Hex returns the hex-encoded SHA-256 hash of a string.
