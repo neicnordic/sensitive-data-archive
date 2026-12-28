@@ -786,6 +786,11 @@ All error responses use [RFC 9457 Problem Details](https://www.rfc-editor.org/rf
 Resource-by-ID endpoints (`/datasets/:datasetId`, `/files/:fileId`) return `403`
 for both "access denied" and "does not exist" to prevent existence leakage.
 
+If the userinfo endpoint does not answer within `visa.http-timeout` seconds while
+authenticating an opaque token or fetching visas with `permission.model: visa`,
+any authenticated endpoint returns `504 Gateway Timeout` instead of `401`. With
+`permission.model: combined`, a visa timeout falls back to the datasets the user owns.
+
 Every response, error or not, carries an `X-Correlation-ID` header with a
 per-request UUID, the same value the audit log records for that request. Quote
 it when reporting a problem. It is not a session identifier and clients never
@@ -872,6 +877,7 @@ At least one of `jwt.pubkey-path` or `jwt.pubkey-url` must be configured.
 | `VISA_USERINFO_URL`               | `visa.userinfo-url`              | Userinfo endpoint (discovered from OIDC if not set) |            |
 | `VISA_TRUSTED_ISSUERS_PATH`       | `visa.trusted-issuers-path`      | Path to JSON trusted issuers file              |                |
 | `VISA_ALLOW_INSECURE_JKU`         | `visa.allow-insecure-jku`        | Allow HTTP JKU URLs (testing only)             | `false`        |
+| `VISA_HTTP_TIMEOUT`               | `visa.http-timeout`              | Timeout (seconds) for userinfo, OIDC discovery and JWKS requests | `30` |
 | `VISA_DATASET_ID_MODE`            | `visa.dataset-id-mode`           | Dataset ID mode: `raw` or `suffix`             | `raw`          |
 | `VISA_IDENTITY_MODE`              | `visa.identity.mode`             | Identity binding: `broker-bound`, `strict-sub`, `strict-iss-sub` | `broker-bound` |
 | `VISA_VALIDATE_ASSERTED`          | `visa.validate-asserted`         | Reject visas with future asserted timestamps   | `true`         |

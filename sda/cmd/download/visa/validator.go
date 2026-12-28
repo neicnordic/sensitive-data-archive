@@ -42,12 +42,12 @@ type Validator struct {
 
 // NewValidator creates a new visa validator with the given configuration.
 func NewValidator(cfg ValidatorConfig, trustedIssuers []TrustedIssuer, dc DatasetChecker) (*Validator, error) {
-	jwksCache, err := NewJWKSCache(trustedIssuers, cfg.JWKCacheTTL)
+	jwksCache, err := NewJWKSCache(trustedIssuers, cfg.JWKCacheTTL, cfg.HTTPTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create JWKS cache: %w", err)
 	}
 
-	userinfoClient, err := NewUserinfoClient(cfg.UserinfoURL, cfg.UserinfoCacheTTL)
+	userinfoClient, err := NewUserinfoClient(cfg.UserinfoURL, cfg.UserinfoCacheTTL, cfg.HTTPTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create userinfo client: %w", err)
 	}

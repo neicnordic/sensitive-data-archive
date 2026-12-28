@@ -46,6 +46,9 @@ type ValidatorConfig struct {
 	MaxJWKSPerReq int
 	MaxVisaSize   int
 
+	// HTTPTimeout bounds requests to the userinfo and JWKS endpoints.
+	HTTPTimeout time.Duration
+
 	// Cache TTLs
 	JWKCacheTTL        time.Duration
 	ValidationCacheTTL time.Duration
@@ -66,5 +69,6 @@ func DefaultConfig() ValidatorConfig {
 		JWKCacheTTL:        5 * time.Minute,
 		ValidationCacheTTL: 2 * time.Minute,
 		UserinfoCacheTTL:   1 * time.Minute,
+		HTTPTimeout:        30 * time.Second,
 	}
 }

@@ -54,7 +54,7 @@ func TestAuthenticate_JWTShapedInvalid_NoUserinfoFallback(t *testing.T) {
 
 	auth = &Authenticator{Keyset: keyset}
 
-	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second)
+	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second, 10*time.Second)
 	require.NoError(t, err)
 
 	_, err = authenticateStructureBased(badToken, userinfoClient)
@@ -71,7 +71,7 @@ func TestAuthenticate_OpaqueToken_UserinfoFlow(t *testing.T) {
 	}))
 	t.Cleanup(userinfoServer.Close)
 
-	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second)
+	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second, 10*time.Second)
 	require.NoError(t, err)
 
 	authCtx, err := authenticateStructureBased("opaque-token", userinfoClient)
@@ -90,7 +90,7 @@ func TestAuthenticate_DottyOpaque_UserinfoFlow(t *testing.T) {
 	}))
 	t.Cleanup(userinfoServer.Close)
 
-	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second)
+	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second, 10*time.Second)
 	require.NoError(t, err)
 
 	token := "abc." + base64.RawURLEncoding.EncodeToString([]byte("not-json")) + ".xyz"

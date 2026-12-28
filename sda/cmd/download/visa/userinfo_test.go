@@ -4,9 +4,11 @@ package visa
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,7 +20,7 @@ func TestDiscoverUserinfoURL_RejectsCrossHostRedirect(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	_, err := DiscoverUserinfoURL(server.URL)
+	_, err := DiscoverUserinfoURL(server.URL, 30*time.Second)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "redirect to different host not allowed")
 }
@@ -40,7 +42,24 @@ func TestDiscoverUserinfoURL_AllowsSameHostRedirect(t *testing.T) {
 		_, _ = w.Write(resp)
 	})
 
-	url, err := DiscoverUserinfoURL(server.URL)
+	url, err := DiscoverUserinfoURL(server.URL, 30*time.Second)
 	require.NoError(t, err)
 	assert.Equal(t, "https://example.org/userinfo", url)
+}
+
+func TestFetchUserinfo_Timeout(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+
+	uc, err := NewUserinfoClient(server.URL, time.Minute, 50*time.Millisecond)
+	require.NoError(t, err)
+
+	_, err = uc.FetchUserinfo("token")
+	require.Error(t, err)
+
+	var netErr net.Error
+	require.ErrorAs(t, err, &netErr)
+	assert.True(t, netErr.Timeout())
 }

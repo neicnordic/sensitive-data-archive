@@ -392,6 +392,26 @@ func newVisaValidatorWithUserinfoFailure(t *testing.T) (*visa.Validator, *int32)
 	return validator, &calls
 }
 
+// newVisaValidatorWithSlowUserinfo returns a validator whose userinfo
+// endpoint never answers within the validator's HTTP timeout.
+func newVisaValidatorWithSlowUserinfo(t *testing.T) *visa.Validator {
+	t.Helper()
+
+	userinfoServer := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		<-r.Context().Done()
+	}))
+	t.Cleanup(userinfoServer.Close)
+
+	cfg := visa.DefaultConfig()
+	cfg.UserinfoURL = userinfoServer.URL
+	cfg.HTTPTimeout = 50 * time.Millisecond
+
+	validator, err := visa.NewValidator(cfg, nil, &fakeDatasetChecker{existing: map[string]bool{}})
+	require.NoError(t, err)
+
+	return validator
+}
+
 // newVisaValidatorWithUnknownKey returns a validator whose only visa is signed
 // with a key that its issuer's JWKS does not publish, as after a key rotation.
 func newVisaValidatorWithUnknownKey(t *testing.T) (*visa.Validator, *rotatingJWKS) {
@@ -494,4 +514,38 @@ func signVisaJWT(t *testing.T, priv *rsa.PrivateKey, jku, kid, iss, sub string, 
 	require.NoError(t, err)
 
 	return string(signed)
+}
+
+func TestTokenMiddleware_UserinfoTimeoutReturns504(t *testing.T) {
+	ensureTestConfig(t)
+	setPermissionModel(t, "ownership")
+
+	r := newTestRouter(t, nil, newVisaValidatorWithSlowUserinfo(t))
+
+	resp := doRequest(t, r, "opaque-token", "")
+	assert.Equal(t, http.StatusGatewayTimeout, resp.Code)
+	assert.Equal(t, "application/problem+json", resp.Header().Get("Content-Type"))
+}
+
+func TestTokenMiddleware_VisaUserinfoTimeout(t *testing.T) {
+	ensureTestConfig(t)
+
+	for _, tc := range []struct {
+		model string
+		want  int
+	}{
+		{model: "visa", want: http.StatusGatewayTimeout},
+		// Combined mode falls back to the datasets the user owns.
+		{model: "combined", want: http.StatusOK},
+	} {
+		t.Run(tc.model, func(t *testing.T) {
+			setPermissionModel(t, tc.model)
+			token, _ := setupAuthAndToken(t, "user-123")
+
+			r := newTestRouter(t, &fakeDatasetLookup{datasets: []string{"owned-1"}}, newVisaValidatorWithSlowUserinfo(t))
+
+			resp := doRequest(t, r, token, "")
+			assert.Equal(t, tc.want, resp.Code)
+		})
+	}
 }

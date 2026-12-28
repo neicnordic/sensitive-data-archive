@@ -75,6 +75,10 @@ func run() error {
 		return err
 	}
 
+	if config.VisaHTTPTimeout() <= 0 {
+		return fmt.Errorf("visa.http-timeout must be a positive number of seconds, got %d", config.VisaHTTPTimeout())
+	}
+
 	// Initialize database
 	if err := database.Init(); err != nil {
 		return fmt.Errorf("failed to initialize database: %w", err)
@@ -311,7 +315,7 @@ func initVisaValidator() (*visa.Validator, error) {
 	// Discover userinfo URL if not explicitly configured
 	userinfoURL := config.VisaUserinfoURL()
 	if userinfoURL == "" && config.OIDCIssuer() != "" {
-		discovered, err := visa.DiscoverUserinfoURL(config.OIDCIssuer())
+		discovered, err := visa.DiscoverUserinfoURL(config.OIDCIssuer(), time.Duration(config.VisaHTTPTimeout())*time.Second)
 		if err != nil {
 			slog.Warn("OIDC discovery failed (userinfo will need to be configured explicitly)", slog.Any("error", err))
 		} else {
@@ -333,6 +337,7 @@ func initVisaValidator() (*visa.Validator, error) {
 		JWKCacheTTL:        time.Duration(config.VisaCacheJWKTTL()) * time.Second,
 		ValidationCacheTTL: time.Duration(config.VisaCacheValidationTTL()) * time.Second,
 		UserinfoCacheTTL:   time.Duration(config.VisaCacheUserinfoTTL()) * time.Second,
+		HTTPTimeout:        time.Duration(config.VisaHTTPTimeout()) * time.Second,
 	}
 
 	return visa.NewValidator(cfg, trustedIssuers, database.GetDB())
