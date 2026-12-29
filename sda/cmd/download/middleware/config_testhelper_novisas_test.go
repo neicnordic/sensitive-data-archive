@@ -21,9 +21,13 @@ func ensureTestConfig(t *testing.T) {
 		t.Setenv("DB_USER", "test")
 		t.Setenv("DB_PASSWORD", "test")
 		t.Setenv("GRPC_HOST", "localhost")
-		t.Setenv("AUTH_ALLOW_OPAQUE", "true")
 		t.Setenv("SERVICE_ORG_NAME", "Test")
 		t.Setenv("SERVICE_ORG_URL", "https://test.example.com")
+		t.Setenv("JWT_ALLOWED_AUDIENCES", "test")
+		// InitAuth requires a key source; no test here verifies a token against it.
+		keyDir, err := os.MkdirTemp("", "download-test-keys")
+		require.NoError(t, err)
+		t.Setenv("JWT_PUBKEY_PATH", keyDir)
 
 		oldArgs := os.Args
 		os.Args = []string{oldArgs[0]}

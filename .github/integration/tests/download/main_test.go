@@ -27,6 +27,10 @@ import (
 	"github.com/stretchr/testify/suite"
 )
 
+// testAudience is the aud claim the download service accepts
+// (jwt.allowed_audiences in sda/download-config.yaml).
+const testAudience = "XC56EL11xx"
+
 // The seeded file: database_seed creates seedFileID from the real Crypt4GH
 // file that scripts/make_download_v2_testfile.sh writes to /shared.
 const (
@@ -147,6 +151,10 @@ func (ts *TestSuite) waitForService() {
 }
 
 func (ts *TestSuite) generateToken(sub string) (string, error) {
+	return ts.generateTokenForAudience(sub, testAudience)
+}
+
+func (ts *TestSuite) generateTokenForAudience(sub, audience string) (string, error) {
 	keyPem, err := os.ReadFile(ts.jwtKeyFilePath)
 	if err != nil {
 		return "", fmt.Errorf("failed to read key file from path %s: %w", ts.jwtKeyFilePath, err)
@@ -155,6 +163,7 @@ func (ts *TestSuite) generateToken(sub string) (string, error) {
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, &jwt.RegisteredClaims{
 		Subject:   sub,
 		Issuer:    "http://integration.test",
+		Audience:  jwt.ClaimStrings{audience},
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(30 * time.Minute)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 		// Unique per call: iat/exp have second precision, so without this two
@@ -371,8 +380,6 @@ func (ts *TestSuite) Test09_AccessControlNonExistentFile() {
 
 // Test10_InvalidToken tests that invalid tokens are rejected
 func (ts *TestSuite) Test10_InvalidToken() {
-	// Use a JWT-shaped token with invalid signature (not just a random string,
-	// since opaque tokens now authenticate via userinfo).
 	// This is a valid JWT structure but with a bogus signature that won't verify.
 	invalidJWT := "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJpbnZhbGlkIiwiZXhwIjo5OTk5OTk5OTk5fQ.invalidsignatureinvalidsignatureinvalidsignature"
 
@@ -385,83 +392,37 @@ func (ts *TestSuite) Test10_InvalidToken() {
 	ts.Equal(http.StatusUnauthorized, resp.StatusCode, "invalid JWT signature should return 401")
 }
 
-// Test12_OpaqueTokenListDatasets tests that an opaque token authenticates via userinfo
-func (ts *TestSuite) Test12_OpaqueTokenListDatasets() {
-	// Use the submission user as the opaque token value.
-	// mockoidc.py returns this as the "sub" claim in the userinfo response.
-	opaqueToken := "integration_test@example.org"
-	headers := map[string]string{
-		"Authorization": "Bearer " + opaqueToken,
-	}
+// Test12_OpaqueTokenRejected tests that opaque (non-JWT) tokens are rejected,
+// since they carry no audience to check
+func (ts *TestSuite) Test12_OpaqueTokenRejected() {
+	for _, opaqueToken := range []string{
+		"integration_test@example.org",
+		// Azure AD-style opaque token with dots (not a valid JWT structure)
+		"at.integration_test@example.org.suffix",
+	} {
+		headers := map[string]string{
+			"Authorization": "Bearer " + opaqueToken,
+		}
 
-	resp, body, err := ts.doRequest("GET", "/datasets", nil, headers)
-	ts.Require().NoError(err)
-	ts.Equal(http.StatusOK, resp.StatusCode, "opaque token should authenticate via userinfo")
-
-	var datasetsResp struct {
-		Datasets []string `json:"datasets"`
+		resp, _, err := ts.doRequest("GET", "/datasets", nil, headers)
+		ts.Require().NoError(err)
+		ts.Equal(http.StatusUnauthorized, resp.StatusCode, "opaque token %q should return 401", opaqueToken)
 	}
-	err = json.Unmarshal(body, &datasetsResp)
-	ts.Require().NoError(err, "response should be valid JSON")
-	ts.T().Logf("Opaque token: found %d dataset(s)", len(datasetsResp.Datasets))
 }
 
-// Test13_OpaqueTokenDownloadFile tests file download using an opaque token
-func (ts *TestSuite) Test13_OpaqueTokenDownloadFile() {
-	opaqueToken := "integration_test@example.org"
-	headers := map[string]string{
-		"Authorization":     "Bearer " + opaqueToken,
-		"X-C4GH-Public-Key": ts.recipientPublicKey,
-	}
-
-	resp, body, err := ts.doRequest("GET", "/files/"+seedFileID, nil, headers)
+// Test13_ForeignAudienceRejected tests that a validly signed token issued for
+// another OIDC client is rejected
+func (ts *TestSuite) Test13_ForeignAudienceRejected() {
+	token, err := ts.generateTokenForAudience("integration_test@example.org", "another-client")
 	ts.Require().NoError(err)
-	ts.Require().Equal(http.StatusOK, resp.StatusCode, "opaque token download should return 200")
-	ts.Equal(ts.seedPlaintextSHA256(), ts.decryptedSHA256(body),
-		"decrypted download should match the seeded plaintext")
-}
 
-// Test14_OpaqueTokenArbitrarySubject tests that any opaque token with a valid
-// userinfo response authenticates successfully (userinfo returns the token
-// value as the subject, and allow-all-data grants access to all datasets)
-func (ts *TestSuite) Test14_OpaqueTokenArbitrarySubject() {
 	headers := map[string]string{
-		"Authorization": "Bearer random-opaque-token-12345",
+		"Authorization": "Bearer " + token,
 	}
 
 	resp, _, err := ts.doRequest("GET", "/datasets", nil, headers)
 	ts.Require().NoError(err)
-	ts.Equal(http.StatusOK, resp.StatusCode,
-		"opaque token with valid userinfo response should authenticate")
-}
-
-// Test16_OpaqueTokenUserinfoFailure tests that an opaque token is rejected
-// when the userinfo endpoint returns an error
-func (ts *TestSuite) Test16_OpaqueTokenUserinfoFailure() {
-	// The special "__fail__" token causes mockoidc.py to return 401
-	headers := map[string]string{
-		"Authorization": "Bearer __fail__",
-	}
-
-	resp, _, err := ts.doRequest("GET", "/datasets", nil, headers)
-	ts.Require().NoError(err)
-	ts.Equal(http.StatusUnauthorized, resp.StatusCode,
-		"opaque token should return 401 when userinfo fails")
-}
-
-// Test15_OpaqueTokenNotJWTShaped tests tokens with dots that aren't JWTs
-func (ts *TestSuite) Test15_OpaqueTokenNotJWTShaped() {
-	// Azure AD-style opaque token with dots (not a valid JWT structure)
-	opaqueWithDots := "at.integration_test@example.org.suffix"
-	headers := map[string]string{
-		"Authorization": "Bearer " + opaqueWithDots,
-	}
-
-	resp, _, err := ts.doRequest("GET", "/datasets", nil, headers)
-	ts.Require().NoError(err)
-	// This should be treated as opaque (dots don't make it a JWT) and succeed via userinfo
-	ts.Equal(http.StatusOK, resp.StatusCode,
-		"dotted opaque token should be treated as opaque, not JWT")
+	ts.Equal(http.StatusUnauthorized, resp.StatusCode, "token for another audience should return 401")
 }
 
 // Test17_SessionCookieReuse tests that a session cookie from a previous request

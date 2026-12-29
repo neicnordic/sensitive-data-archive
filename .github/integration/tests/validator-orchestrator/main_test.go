@@ -153,9 +153,11 @@ func (ts *TestSuite) generateToken(sub string) (string, error) {
 		ts.FailNow(fmt.Sprintf("failed to read key file from path: %s", ts.jwtKeyFilePath), err)
 	}
 
+	// s3inbox only accepts tokens for the audiences in sda/config.yaml.
 	token := jwt.NewWithClaims(jwt.SigningMethodRS256, &jwt.RegisteredClaims{
 		Subject:   sub,
 		Issuer:    "http://integration.test",
+		Audience:  jwt.ClaimStrings{"XC56EL11xx"},
 		ExpiresAt: jwt.NewNumericDate(time.Now().Add(time.Second * 30)),
 		IssuedAt:  jwt.NewNumericDate(time.Now()),
 	})

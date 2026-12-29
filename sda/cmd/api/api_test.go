@@ -95,6 +95,7 @@ func setup() error {
 	viper.Set("database.host", "")
 	viper.Set("database.user", "")
 	viper.Set("database.password", "")
+	viper.Set("auth.allowed_audiences", "unit-test")
 	if err := config.Load(); err != nil {
 		return fmt.Errorf("failed to load config, reason: %v", err)
 	}
@@ -123,8 +124,7 @@ func setup() error {
 	}
 
 	auth := userauth.NewValidateFromToken(jwk.NewSet())
-	err = auth.ReadJwtPubKeyBytes(jwkPublicKeyBytes)
-	if err != nil {
+	if err = auth.AddJwtPubKeyFromBytes(jwkPublicKeyBytes); err != nil {
 		return fmt.Errorf("failed to read jwk public key, reason: %v", err)
 	}
 

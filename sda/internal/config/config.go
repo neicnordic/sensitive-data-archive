@@ -134,6 +134,7 @@ type AuthConf struct {
 	OIDC            OIDCConfig
 	Cega            CegaConfig
 	JwtIssuer       string
+	JwtAudience     string
 	JwtPrivateKey   string
 	JwtSignatureAlg string
 	JwtTTL          int
@@ -253,7 +254,7 @@ func NewConfig(app string) (*Config, error) {
 		}
 
 		if viper.GetBool("auth.resignJwt") {
-			requiredConfVars = append(requiredConfVars, []string{"auth.jwt.issuer", "auth.jwt.privateKey", "auth.jwt.signatureAlg", "auth.jwt.tokenTTL"}...)
+			requiredConfVars = append(requiredConfVars, []string{"auth.jwt.issuer", "auth.jwt.audience", "auth.jwt.privateKey", "auth.jwt.signatureAlg", "auth.jwt.tokenTTL"}...)
 		}
 	case "ingest", "finalize", "verify":
 		requiredConfVars = []string{
@@ -415,6 +416,7 @@ func NewConfig(app string) (*Config, error) {
 			c.Auth.JwtPrivateKey = viper.GetString("auth.jwt.privateKey")
 			c.Auth.JwtSignatureAlg = viper.GetString("auth.jwt.signatureAlg")
 			c.Auth.JwtIssuer = viper.GetString("auth.jwt.issuer")
+			c.Auth.JwtAudience = viper.GetString("auth.jwt.audience")
 			c.Auth.JwtTTL = viper.GetInt("auth.jwt.tokenTTL")
 
 			if _, err := os.Stat(c.Auth.JwtPrivateKey); err != nil {

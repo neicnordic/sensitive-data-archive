@@ -10,11 +10,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - postgresql: the entrypoint logs how long each migration script takes and appends one line per script run to `migration_timings.log` in `PGDATA`
+- auth: `auth.jwt.audience` sets the `aud` claim on the tokens auth signs itself (EGA login and resigned OIDC tokens); it is required when tokens are resigned
 
 ### Changed
 
+- api, s3inbox: tokens are rejected unless their `aud` claim contains one of the audiences in the new, required `auth.allowed_audiences` setting, so tokens issued for other OIDC clients no longer work; tokens resigned by auth before the upgrade carry no `aud`, so users must log in again
+- download: the optional `oidc.audience` setting is replaced by the required `jwt.allowed_audiences` list, and tokens without a matching `aud` claim are rejected
 - download: audit logging is on by default (`audit.required` now defaults to `true`), so deployments that kept the default start writing `"type":"audit"` lines to stdout; with `audit.required: false` the service logs a warning at startup, and with `app.environment: production` it refuses to start
 - postgresql: schema migration 24 fills `files.last_event` in committed batches, in physical table order, and records the schema version last, so an interrupted migration resumes instead of starting over; large databases can run the backfill before the upgrade, see `postgresql/data_migration.docs/24_pre_backfill_last_event.md`
+
+### Removed
+
+- download: opaque (non-JWT) access tokens are no longer accepted, since they carry no audience to check; the `auth.allow-opaque` setting is removed, and `jwt.pubkey-path` or `jwt.pubkey-url` is always required
 
 ### Fixed
 

@@ -198,6 +198,7 @@ func (auth AuthHandler) postEGA(w http.ResponseWriter, r *http.Request) {
 				jwt.IssuedAtKey:   time.Now().UTC(),
 				jwt.IssuerKey:     auth.Config.JwtIssuer,
 				jwt.SubjectKey:    username,
+				jwt.AudienceKey:   auth.Config.JwtAudience,
 			}
 			token, expDate, err := generateJwtToken(claims, auth.Config.JwtPrivateKey, auth.Config.JwtSignatureAlg)
 			if err != nil {
@@ -355,6 +356,7 @@ func (auth AuthHandler) elixirLogin(w http.ResponseWriter, r *http.Request) *OID
 			jwt.IssuedAtKey:   time.Now().UTC(),
 			jwt.IssuerKey:     auth.Config.JwtIssuer,
 			jwt.SubjectKey:    idStruct.User,
+			jwt.AudienceKey:   auth.Config.JwtAudience,
 		}
 		token, expDate, err := generateJwtToken(claims, auth.Config.JwtPrivateKey, auth.Config.JwtSignatureAlg)
 		if err != nil {

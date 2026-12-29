@@ -23,6 +23,7 @@ func TestAuditRequiredDefaultsToTrue(t *testing.T) {
 		t.Setenv("GRPC_HOST", "localhost")
 		t.Setenv("SERVICE_ORG_NAME", "Test")
 		t.Setenv("SERVICE_ORG_URL", "https://test.example.com")
+		t.Setenv("JWT_ALLOWED_AUDIENCES", "test")
 
 		oldArgs := os.Args
 		os.Args = []string{oldArgs[0]}

@@ -60,6 +60,8 @@ reencrypt:
   target: "reencrypt:50051"
 
 auth:
+  # Audiences accepted by api and s3inbox; the test tokens are issued for the XC56EL11xx client.
+  allowed_audiences: "XC56EL11xx"
   cega:
     authUrl: "http://cega-nss:8443/username/"
     id:
@@ -67,6 +69,7 @@ auth:
   infoText: "About service text"
   infoURL: "http://example.org/about"
   jwt:
+    audience: "XC56EL11xx"
     issuer: "https://auth:8888"
     privateKey: /shared/keys/jwt.key
     signatureAlg: RS256

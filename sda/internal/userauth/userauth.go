@@ -8,13 +8,13 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/jwx-go/jwkfetch/v4"
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/lestrrat-go/jwx/v4/jwt"
-	log "github.com/sirupsen/logrus"
 )
 
 // Authenticator is an interface that takes care of authenticating users to the
@@ -43,72 +43,83 @@ func (u *ValidateFromToken) Authenticate(r *http.Request) (jwt.Token, error) {
 	if u == nil {
 		return nil, errors.New("error validating token keyset")
 	}
+
+	var tokenStr string
 	switch {
 	case r.Header.Get("X-Amz-Security-Token") != "":
-		tokenStr := r.Header.Get("X-Amz-Security-Token")
-		if tokenStr == "" {
-			return nil, errors.New("no access token supplied")
-		}
-		token, err := jwt.Parse([]byte(tokenStr), jwt.WithKeySet(u.Keyset, jws.WithInferAlgorithmFromKey(true)), jwt.WithValidate(true))
-		if err != nil {
-			return nil, err
-		}
-
-		issuer, ok := token.Issuer()
-		if !ok {
-			return nil, errors.New("failed to get issuer from token")
-		}
-
-		iss, err := url.ParseRequestURI(issuer)
-		if err != nil || iss.Hostname() == "" {
-			return nil, fmt.Errorf("failed to parse issuer hostname from token (%v)", iss)
-		}
-
-		return token, nil
-
+		tokenStr = r.Header.Get("X-Amz-Security-Token")
 	case r.Header.Get("Authorization") != "":
 		authStr := r.Header.Get("Authorization")
-		tokenStr, err := readTokenFromHeader(authStr)
-		if err != nil {
-			return nil, fmt.Errorf("authorization header not valid: %w", err)
+
+		headerParts := strings.Split(authStr, " ")
+		if headerParts[0] != "Bearer" {
+			return nil, errors.New("authorization scheme must be bearer")
 		}
-		token, err := jwt.Parse([]byte(tokenStr), jwt.WithKeySet(u.Keyset, jws.WithInferAlgorithmFromKey(true)), jwt.WithValidate(true))
-		if err != nil {
-			return nil, fmt.Errorf("signed token not valid: %w", err)
+		if len(headerParts) != 2 || headerParts[1] == "" {
+			return nil, errors.New("token string is missing from authorization header")
 		}
 
-		issuer, ok := token.Issuer()
-		if !ok {
-			return nil, errors.New("failed to get issuer from token")
-		}
-
-		iss, err := url.ParseRequestURI(issuer)
-		if err != nil || iss.Hostname() == "" {
-			return nil, fmt.Errorf("failed to get issuer hostname from token (%v)", iss)
-		}
-
-		return token, nil
+		tokenStr = headerParts[1]
 
 	default:
 		return nil, errors.New("no access token supplied")
 	}
+
+	if tokenStr == "" {
+		return nil, errors.New("no access token supplied")
+	}
+
+	token, err := jwt.Parse([]byte(tokenStr), jwt.WithKeySet(u.Keyset, jws.WithInferAlgorithmFromKey(true)), jwt.WithValidate(true))
+	if err != nil {
+		return nil, fmt.Errorf("signed token not valid: %w", err)
+	}
+
+	issuer, ok := token.Issuer()
+	if !ok {
+		return nil, errors.New("failed to get issuer from token")
+	}
+
+	iss, err := url.ParseRequestURI(issuer)
+	if err != nil || iss.Hostname() == "" {
+		return nil, fmt.Errorf("failed to get issuer hostname from token (%v)", iss)
+	}
+
+	tokenAudiences, ok := token.Audience()
+	if !ok {
+		return nil, errors.New("failed to get audience from token")
+	}
+
+	validAud := false
+	for _, tokenAud := range tokenAudiences {
+		if slices.Contains(allowedAudiences, tokenAud) {
+			validAud = true
+
+			break
+		}
+	}
+
+	if !validAud {
+		return nil, errors.New("token audience not valid")
+	}
+
+	return token, nil
 }
 
-// Function for reading the ega key in []byte
-func (u *ValidateFromToken) ReadJwtPubKeyPath(jwtpubkeypath string) error {
-	err := filepath.Walk(jwtpubkeypath,
+// ReadAndAddJwtPubKeyFromPath adds the public keys in the files under
+// jwtPubKeyPath to the keyset used to verify JWT signatures.
+func (u *ValidateFromToken) ReadAndAddJwtPubKeyFromPath(jwtPubKeyPath string) error {
+	err := filepath.Walk(jwtPubKeyPath,
 		func(path string, info os.FileInfo, err error) error {
 			if err != nil {
 				return err
 			}
 			if info.Mode().IsRegular() {
-				log.Debug("Reading file: ", filepath.Join(filepath.Clean(jwtpubkeypath), info.Name()))
-				keyBytes, err := os.ReadFile(filepath.Join(filepath.Clean(jwtpubkeypath), info.Name()))
+				keyBytes, err := os.ReadFile(filepath.Join(filepath.Clean(jwtPubKeyPath), info.Name()))
 				if err != nil {
 					return fmt.Errorf("key file error: %v", err)
 				}
 
-				err = u.ReadJwtPubKeyBytes(keyBytes)
+				err = u.AddJwtPubKeyFromBytes(keyBytes)
 				if err != nil {
 					return err
 				}
@@ -123,7 +134,9 @@ func (u *ValidateFromToken) ReadJwtPubKeyPath(jwtpubkeypath string) error {
 	return nil
 }
 
-func (u *ValidateFromToken) ReadJwtPubKeyBytes(pubKeyBytes []byte) error {
+// AddJwtPubKeyFromBytes adds a PEM encoded public key to the keyset used to
+// verify JWT signatures.
+func (u *ValidateFromToken) AddJwtPubKeyFromBytes(pubKeyBytes []byte) error {
 	key, err := jwk.ParseKey(pubKeyBytes, jwk.WithX509(true))
 	if err != nil {
 		return fmt.Errorf("failed to parse JWT public key, reason: %v", err)
@@ -140,9 +153,10 @@ func (u *ValidateFromToken) ReadJwtPubKeyBytes(pubKeyBytes []byte) error {
 	return nil
 }
 
-// Function for fetching the elixir key from the JWK and transform it to []byte
-func (u *ValidateFromToken) FetchJwtPubKeyURL(ctx context.Context, jwtpubkeyurl string) error {
-	jwkURL, err := url.ParseRequestURI(jwtpubkeyurl)
+// FetchAndAddJwtPubKeyFromURL fetches the JWKS at jwtPubKeyURL and uses it as
+// the keyset for verifying JWT signatures, replacing any keys already loaded.
+func (u *ValidateFromToken) FetchAndAddJwtPubKeyFromURL(ctx context.Context, jwtPubKeyURL string) error {
+	jwkURL, err := url.ParseRequestURI(jwtPubKeyURL)
 	if err != nil || jwkURL.Scheme == "" || jwkURL.Host == "" {
 		if err != nil {
 			return err
@@ -155,13 +169,12 @@ func (u *ValidateFromToken) FetchJwtPubKeyURL(ctx context.Context, jwtpubkeyurl 
 	defer cancel()
 
 	client := jwkfetch.NewClient()
-	u.Keyset, err = client.Fetch(ctx, jwtpubkeyurl)
+	u.Keyset, err = client.Fetch(ctx, jwtPubKeyURL)
 	if err != nil {
-		return fmt.Errorf("jwk.Fetch failed (%v) for %s", err, jwtpubkeyurl)
+		return fmt.Errorf("jwk.Fetch failed (%v) for %s", err, jwtPubKeyURL)
 	}
 
 	it := u.Keyset.All()
-	// for it := u.Keyset.Keys(context.Background()); it.Next(context.Background()); {
 	for _, v := range it {
 		keyID, ok := v.KeyID()
 		if !ok || keyID == "" {
@@ -172,16 +185,4 @@ func (u *ValidateFromToken) FetchJwtPubKeyURL(ctx context.Context, jwtpubkeyurl 
 	}
 
 	return nil
-}
-
-func readTokenFromHeader(authStr string) (string, error) {
-	headerParts := strings.Split(authStr, " ")
-	if headerParts[0] != "Bearer" {
-		return "", errors.New("authorization scheme must be bearer")
-	}
-	if len(headerParts) != 2 || headerParts[1] == "" {
-		return "", errors.New("token string is missing from authorization header")
-	}
-
-	return headerParts[1], nil
 }

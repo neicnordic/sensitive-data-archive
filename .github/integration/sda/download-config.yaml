@@ -29,15 +29,12 @@ grpc:
 # JWT configuration - uses keys created by credentials script
 jwt:
   pubkey-path: "/shared/keys/pub/"
+  allowed_audiences: "XC56EL11xx"  # aud of the tokens from sign_jwt.py and the tests
   allow-all-data: true  # For testing: allow all authenticated users access to all datasets
 
 # Permission model: combined (ownership + visa)
 permission:
   model: "combined"
-
-# Auth: allow opaque tokens (userinfo-based authentication)
-auth:
-  allow-opaque: true
 
 # GA4GH visa configuration
 visa:

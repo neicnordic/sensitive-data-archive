@@ -24,13 +24,11 @@ grpc:
 
 jwt:
   pubkey-path: "/shared/keys/pub/"
+  allowed_audiences: "XC56EL11xx"
   allow-all-data: true
 
 permission:
   model: "combined"
-
-auth:
-  allow-opaque: false
 
 visa:
   enabled: true
