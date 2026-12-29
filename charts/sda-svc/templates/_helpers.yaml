@@ -666,3 +666,21 @@ spec:
 {{- end }}
 {{- end }}
 {{- end }}
+
+{{/*
+Audience that sda-auth sets on the tokens it signs itself.
+*/}}
+{{- define "authJwtAudience" -}}
+{{- default .Values.global.oidc.id .Values.global.auth.jwtAudience -}}
+{{- end -}}
+
+{{/*
+JSON list of the JWT audiences that api, s3inbox and download v2 accept.
+*/}}
+{{- define "oidcAudiences" -}}
+{{- $audiences := .Values.global.oidc.audiences | default (list .Values.global.oidc.id (include "authJwtAudience" .)) | compact | uniq -}}
+{{- if empty $audiences -}}
+{{- fail "Either global.oidc.audiences or global.oidc.id must be set" -}}
+{{- end -}}
+{{- toJson $audiences -}}
+{{- end -}}

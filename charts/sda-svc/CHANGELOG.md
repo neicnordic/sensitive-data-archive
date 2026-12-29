@@ -7,9 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `global.oidc.audiences`: the JWT audiences (`aud`) that api, s3inbox and download v2 accept; it defaults to `global.oidc.id` and `global.auth.jwtAudience`, and rendering fails when neither `global.oidc.audiences` nor `global.oidc.id` is set
+- `global.auth.jwtAudience`: the audience that auth sets on the tokens it resigns, defaulting to `global.oidc.id`
+
 ### Changed
+- api, s3inbox and download v2 reject tokens whose `aud` does not contain one of `global.oidc.audiences`, so tokens issued for other OIDC clients no longer work; tokens resigned by auth before the upgrade carry no `aud`, so users must log in again
+  - with `global.vaultSecrets`, add `auth.allowed_audiences` to the api and s3inbox configuration, `jwt.allowed_audiences` to the download v2 configuration and `auth.jwt.audience` to the auth configuration yourself
 - `global.downloadV2.audit.required` defaults to `true`, so download v2 writes audit events unless it is set to `false`; with `global.environment: production`, `false` stops the service from starting
   - `helm upgrade --reuse-values` keeps the old default (`false`) for releases installed from 5.1.0 or earlier; set `global.downloadV2.audit.required: true` explicitly or upgrade with `--reset-then-reuse-values`
+
+### Removed
+- `global.downloadV2.auth.allowOpaque`: download v2 no longer accepts opaque (non-JWT) access tokens
 
 ## [5.1.0] - 2026-11-03
 
