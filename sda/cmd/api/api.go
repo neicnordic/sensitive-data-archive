@@ -122,13 +122,13 @@ func run() error {
 	auth := userauth.NewValidateFromToken(jwk.NewSet())
 
 	if jwtPubKeyURL != "" {
-		if err := auth.FetchJwtPubKeyURL(ctx, jwtPubKeyURL); err != nil {
+		if err := auth.FetchAndAddJwtPubKeyFromURL(ctx, jwtPubKeyURL); err != nil {
 			return fmt.Errorf("failed to read JWT public key URL, reason: %v", err)
 		}
 	}
 
 	if jwtPubKeyPath != "" {
-		if err := auth.ReadJwtPubKeyPath(jwtPubKeyPath); err != nil {
+		if err := auth.ReadAndAddJwtPubKeyFromPath(jwtPubKeyPath); err != nil {
 			return fmt.Errorf("failed to read JWT public key path, reason: %v", err)
 		}
 	}

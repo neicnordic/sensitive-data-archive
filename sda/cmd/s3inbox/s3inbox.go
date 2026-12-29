@@ -121,12 +121,12 @@ func run() error {
 		return errors.New("no JWT public key url or JWT public key path specified")
 	}
 	if jwtPubKeyURL != "" {
-		if err := auth.FetchJwtPubKeyURL(ctx, jwtPubKeyURL); err != nil {
+		if err := auth.FetchAndAddJwtPubKeyFromURL(ctx, jwtPubKeyURL); err != nil {
 			return fmt.Errorf("failed to read jwt pub key from url: %s, due to %v", jwtPubKeyURL, err)
 		}
 	}
 	if jwtPubKeyPath != "" {
-		if err := auth.ReadJwtPubKeyPath(jwtPubKeyPath); err != nil {
+		if err := auth.ReadAndAddJwtPubKeyFromPath(jwtPubKeyPath); err != nil {
 			return fmt.Errorf("failed to read jwt pub key from path: %s, due to %v", jwtPubKeyPath, err)
 		}
 	}

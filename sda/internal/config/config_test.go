@@ -560,6 +560,7 @@ func (ts *ConfigTestSuite) TestConfigAuth_CEGA() {
 	viper.Set("auth.Jwt.privateKey", "nonexistent-key-file")
 	viper.Set("auth.Jwt.signatureAlg", "ES256")
 	viper.Set("auth.Jwt.tokenTTL", 168)
+	viper.Set("auth.Jwt.audience", "unit-test")
 	_, err = NewConfig("auth")
 	assert.ErrorContains(ts.T(), err, "no such file or directory")
 

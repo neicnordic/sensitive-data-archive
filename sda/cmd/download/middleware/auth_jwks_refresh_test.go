@@ -84,6 +84,7 @@ func signWithKid(t *testing.T, priv *rsa.PrivateKey, kid string, exp time.Time) 
 	require.NoError(t, token.Set(jwt.IssuerKey, "https://issuer.example"))
 	require.NoError(t, token.Set(jwt.SubjectKey, "user"))
 	require.NoError(t, token.Set(jwt.ExpirationKey, exp))
+	require.NoError(t, token.Set(jwt.AudienceKey, "test"))
 
 	headers := jws.NewHeaders()
 	require.NoError(t, headers.Set(jwk.KeyIDKey, kid))

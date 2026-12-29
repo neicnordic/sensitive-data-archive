@@ -10,9 +10,6 @@ import (
 //go:linkname permissionModel github.com/neicnordic/sensitive-data-archive/cmd/download/config.permissionModel
 var permissionModel string
 
-//go:linkname authAllowOpaque github.com/neicnordic/sensitive-data-archive/cmd/download/config.authAllowOpaque
-var authAllowOpaque bool
-
 //go:linkname oidcIssuer github.com/neicnordic/sensitive-data-archive/cmd/download/config.oidcIssuer
 var oidcIssuer string
 
@@ -24,14 +21,6 @@ func setPermissionModel(t *testing.T, value string) {
 	permissionModel = value
 	if t != nil {
 		t.Cleanup(func() { permissionModel = prev })
-	}
-}
-
-func setAuthAllowOpaque(t *testing.T, value bool) {
-	prev := authAllowOpaque
-	authAllowOpaque = value
-	if t != nil {
-		t.Cleanup(func() { authAllowOpaque = prev })
 	}
 }
 

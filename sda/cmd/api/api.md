@@ -8,7 +8,7 @@ their submissions. Users are authenticated with a JWT.
 Endpoints:
 
 - `/files`
-  1. Parses and validates the JWT token against the public keys, either locally provisioned or from OIDC JWK endpoints.
+  1. Parses and validates the JWT token against the public keys, either locally provisioned or from OIDC JWK endpoints, and checks that its `aud` claim contains one of the accepted audiences.
   2. The `sub` field from the token is extracted and used as the user's identifier
   3. All files belonging to this user are extracted from the database, together with their latest status and creation date
 
@@ -504,6 +504,10 @@ The `roles` section defines the available roles
 }
 ```
 
+## Authentication settings
+Tokens are only accepted when their `aud` claim contains at least one of the configured audiences, normally the client ID of the OIDC client that users log in with:
+
+- `AUTH_ALLOWED_AUDIENCES` (`auth.allowed_audiences`): comma-separated list of accepted JWT audiences (required)
 
 ## Storage settings
 The API service requires access to the "inbox" storage. To configure that, the following configuration is required:

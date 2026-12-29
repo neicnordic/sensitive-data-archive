@@ -2,6 +2,8 @@
 package config
 
 import (
+	"strings"
+
 	config "github.com/neicnordic/sensitive-data-archive/internal/config/v2"
 	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
@@ -46,8 +48,8 @@ var (
 	jwtAllowAllData bool // For testing: allow authenticated users access to all datasets
 
 	// OIDC configuration (optional, for discovery)
-	oidcIssuer   string
-	oidcAudience string
+	oidcIssuer           string
+	oidcAllowedAudiences []string
 
 	// Session configuration
 	sessionExpiration int
@@ -64,9 +66,6 @@ var (
 
 	// Permission model configuration
 	permissionModel string // "ownership" | "visa" | "combined"
-
-	// Auth configuration
-	authAllowOpaque bool // Allow userinfo-based auth for opaque tokens
 
 	// Visa (GA4GH) configuration
 	visaEnabled          bool
@@ -356,8 +355,28 @@ func init() {
 				jwtAllowAllData = viper.GetBool(flagName)
 			},
 		},
+		&config.Flag{
+			Name: "jwt.allowed_audiences",
+			RegisterFunc: func(flagSet *pflag.FlagSet, flagName string) {
+				flagSet.StringSlice(flagName, nil, "Comma-separated list of accepted JWT audiences (aud claim); a token must contain at least one of them")
+			},
+			Required: true,
+			AssignFunc: func(flagName string) {
+				raw := viper.GetStringSlice(flagName)
 
-		// OIDC flags (optional, for token validation settings)
+				// Env vars arrive as a single string, so also split on commas.
+				oidcAllowedAudiences = oidcAllowedAudiences[:0]
+				for _, entry := range raw {
+					for _, aud := range strings.Split(entry, ",") {
+						if aud = strings.TrimSpace(aud); aud != "" {
+							oidcAllowedAudiences = append(oidcAllowedAudiences, aud)
+						}
+					}
+				}
+			},
+		},
+
+		// OIDC flag (optional, for token validation settings)
 		&config.Flag{
 			Name: "oidc.issuer",
 			RegisterFunc: func(flagSet *pflag.FlagSet, flagName string) {
@@ -366,16 +385,6 @@ func init() {
 			Required: false,
 			AssignFunc: func(flagName string) {
 				oidcIssuer = viper.GetString(flagName)
-			},
-		},
-		&config.Flag{
-			Name: "oidc.audience",
-			RegisterFunc: func(flagSet *pflag.FlagSet, flagName string) {
-				flagSet.String(flagName, "", "Expected audience in tokens (optional)")
-			},
-			Required: false,
-			AssignFunc: func(flagName string) {
-				oidcAudience = viper.GetString(flagName)
 			},
 		},
 
@@ -482,18 +491,6 @@ func init() {
 			Required: false,
 			AssignFunc: func(flagName string) {
 				permissionModel = viper.GetString(flagName)
-			},
-		},
-
-		// Auth flags
-		&config.Flag{
-			Name: "auth.allow-opaque",
-			RegisterFunc: func(flagSet *pflag.FlagSet, flagName string) {
-				flagSet.Bool(flagName, true, "Allow userinfo-based auth for opaque (non-JWT) tokens")
-			},
-			Required: false,
-			AssignFunc: func(flagName string) {
-				authAllowOpaque = viper.GetBool(flagName)
 			},
 		},
 
@@ -818,9 +815,9 @@ func OIDCIssuer() string {
 	return oidcIssuer
 }
 
-// OIDCAudience returns the expected OIDC audience.
-func OIDCAudience() string {
-	return oidcAudience
+// OIDCAllowedAudiences returns the list of accepted JWT audiences
+func OIDCAllowedAudiences() []string {
+	return oidcAllowedAudiences
 }
 
 // SessionExpiration returns the session expiration time in seconds.
@@ -871,11 +868,6 @@ func CacheDatasetTTL() int {
 // PermissionModel returns the permission model (ownership, visa, or combined).
 func PermissionModel() string {
 	return permissionModel
-}
-
-// AuthAllowOpaque returns whether opaque (non-JWT) tokens are allowed via userinfo.
-func AuthAllowOpaque() bool {
-	return authAllowOpaque
 }
 
 // VisaEnabled returns whether GA4GH visa support is enabled.

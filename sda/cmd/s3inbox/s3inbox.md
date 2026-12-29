@@ -6,7 +6,7 @@ The `s3inbox` proxies uploads to the an S3 compatible storage backend. Users are
 
 The `s3inbox` proxies uploads to an S3 compatible storage backend.
 
-1. Parses and validates the JWT token (`access_token` in the S3 config file) against the public keys, either locally provisioned or from OIDC JWK endpoints.
+1. Parses and validates the JWT token (`access_token` in the S3 config file) against the public keys, either locally provisioned or from OIDC JWK endpoints, and checks that its `aud` claim contains one of the accepted audiences.
 2. If the token is valid the file is passed on to the S3 backend
 3. The file is registered in the database
 4. The `inbox-upload` message is sent to the `inbox` queue, with the `sub` field from the token as the `user` in the message. If this fails an error will be written to the logs.
@@ -45,6 +45,10 @@ These settings control the TLS status and where the service gets the public keys
 - `SERVER_JWT_PUB_KEY_PATH`: full path to the folder containing public keys used to validate JWT tokens
 - `SERVER_JWT_PUB_KEY_URL`: URL to OIDC JWK endpoint
 - `SERVER_KEY`: path to the x509 private key used by the service
+
+### Authentication settings
+
+- `AUTH_ALLOWED_AUDIENCES`: comma-separated list of accepted JWT audiences (required); a token is only accepted when its `aud` claim contains at least one of them, normally the client ID of the OIDC client that users log in with
 
 ### RabbitMQ broker settings
 

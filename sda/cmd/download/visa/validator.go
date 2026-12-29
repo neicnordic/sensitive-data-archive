@@ -71,11 +71,6 @@ func NewValidator(cfg ValidatorConfig, trustedIssuers []TrustedIssuer, dc Datase
 	}, nil
 }
 
-// UserinfoClient returns the validator's userinfo client for reuse in opaque token authentication.
-func (v *Validator) UserinfoClient() *UserinfoClient {
-	return v.userinfoClient
-}
-
 // VisaResult holds the result of visa processing for a single request.
 type VisaResult struct {
 	Datasets  []string  // Datasets granted by valid visas

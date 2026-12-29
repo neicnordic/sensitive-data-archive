@@ -31,15 +31,12 @@ grpc:
 # JWT configuration
 jwt:
   pubkey-path: "/shared/keys/pub/"
+  allowed_audiences: "XC56EL11xx"  # aud of the tokens from sign_jwt.py and the tests
   allow-all-data: true
 
 # Permission model: ownership only (no visa in this stack)
 permission:
   model: "ownership"
-
-# Auth: allow opaque tokens
-auth:
-  allow-opaque: true
 
 # Visa disabled — the S3 stack uses mock-aai (LS AAI mock),
 # not the Python mockauth that serves visa endpoints.

@@ -22,7 +22,7 @@ The service is a standalone HTTP server built with Gin. It connects to:
 - **PostgreSQL** — file/dataset metadata and permissions
 - **S3/POSIX storage** — archived file data
 - **gRPC reencrypt service** — Crypt4GH re-encryption for downloads
-- **OIDC provider** (optional) — userinfo endpoint for opaque tokens and GA4GH passports
+- **OIDC provider** (optional) — userinfo endpoint for GA4GH passports
 
 On startup the service validates configuration, initializes caches, and runs
 production safety guards when `app.environment` is set to `production`.
@@ -33,24 +33,21 @@ All endpoints except `/health/*` and `/service-info` require authentication.
 Tokens are extracted from the `Authorization: Bearer <token>` header or the
 `X-Amz-Security-Token` header.
 
-The service uses structure-based detection to classify tokens:
+Only JWTs are accepted: tokens with three dot-separated base64url segments
+(valid JSON header and payload). Opaque tokens are rejected, since they carry no
+audience to check.
 
 ### JWT Tokens
 
-Tokens with three dot-separated base64url segments (valid JSON header and payload)
-are treated as JWTs. They are validated locally against public keys loaded from
+JWTs are validated locally against public keys loaded from
 `jwt.pubkey-path` or fetched from `jwt.pubkey-url`. When a JWT's `kid` is not in
 the loaded key set (e.g. after issuer key rotation), the JWKS is refetched from
 `jwt.pubkey-url`, at most once per minute, and verification is retried once.
-Keys from `jwt.pubkey-path` are always kept. If `oidc.issuer` is configured,
-the JWT `iss` claim must match. JWT validation failures are final — there is no
+Keys from `jwt.pubkey-path` are always kept. The JWT `aud` claim must contain
+at least one of the audiences in `jwt.allowed_audiences`, normally the client ID
+of the OIDC client that users log in with. If `oidc.issuer` is configured, the
+JWT `iss` claim must match. JWT validation failures are final — there is no
 userinfo fallback.
-
-### Opaque Tokens
-
-When `auth.allow-opaque` is enabled (default: `true`), tokens that do not look like
-JWTs are sent to the OIDC userinfo endpoint. The `sub` claim from the userinfo
-response is used as the user identity. The issuer is taken from `oidc.issuer`.
 
 ### Session Caching
 
@@ -115,9 +112,9 @@ either way, since the cache only holds sessions this process issued.
 
 The TTL starts from the configured value and is then bounded by whatever expiry
 the credential carries: the JWT `exp` claim where the token has one, and the
-earliest expiry among accepted visas where there are any. An opaque token with no
-accepted visas carries neither bound, so the configured value applies as it
-stands.
+earliest expiry among accepted visas where there are any. A JWT without `exp`
+and with no accepted visas carries neither bound, so the configured value applies
+as it stands.
 
 That configured value comes from `visa.cache.token-ttl` (default `3600`);
 `session.expiration` is used instead when `visa.cache.token-ttl` is exactly `0`.
@@ -163,8 +160,7 @@ revalidation, and a session-cache hit is served without the `Authorization`
 header being read at all. A revoked token therefore keeps working for the rest of
 the TTL. The TTL is not a revocation window in any wider sense, though: JWTs are
 validated locally against the configured keys, so the service never asks the
-issuer whether a token is still good, and the userinfo lookup behind an opaque
-token has a cache of its own (`visa.cache.userinfo-ttl`).
+issuer whether a token is still good.
 
 A grant made after the entry was written is hidden for as long as the entry
 lives. When a REMS approval adds a visa to a user's passport, a user with a
@@ -846,7 +842,7 @@ db:
 | `JWT_PUBKEY_PATH`    | `jwt.pubkey-path`    | Path to directory with PEM public keys           |         |
 | `JWT_PUBKEY_URL`     | `jwt.pubkey-url`     | JWKS URL for key fetching                        |         |
 | `JWT_ALLOW_ALL_DATA` | `jwt.allow-all-data` | Allow all authenticated users access (testing only) | `false` |
-| `AUTH_ALLOW_OPAQUE`  | `auth.allow-opaque`  | Allow opaque tokens via userinfo                 | `true`  |
+| `JWT_ALLOWED_AUDIENCES` | `jwt.allowed_audiences` | Comma-separated list of accepted JWT audiences (`aud`); a token must contain at least one of them | *required* |
 
 At least one of `jwt.pubkey-path` or `jwt.pubkey-url` must be configured.
 
@@ -855,7 +851,6 @@ At least one of `jwt.pubkey-path` or `jwt.pubkey-url` must be configured.
 | Variable        | Config Key      | Description                       | Default |
 |-----------------|-----------------|-----------------------------------|---------|
 | `OIDC_ISSUER`   | `oidc.issuer`   | Expected JWT issuer (optional)    |         |
-| `OIDC_AUDIENCE` | `oidc.audience` | Expected JWT audience (optional)  |         |
 
 ### Permission
 

@@ -35,16 +35,13 @@ grpc:
 # JWT configuration - uses keys created by credentials script
 jwt:
   pubkey-path: "/shared/keys/pub/"
+  allowed_audiences: "XC56EL11xx"  # aud of the tokens from sign_jwt.py and the tests
   allow-all-data: false
 
 # Permission model: combined (ownership + visa) for benchmark
 # This allows graceful fallback if visa processing has issues
 permission:
   model: "combined"
-
-# Auth: allow opaque tokens (old sda-download supported this)
-auth:
-  allow-opaque: true
 
 # GA4GH visa configuration - matches old sda-download's OIDC/visa flow
 visa:

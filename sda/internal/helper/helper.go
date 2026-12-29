@@ -34,11 +34,12 @@ var (
 		"sub":   "dummy",
 		"exp":   time.Now().Add(time.Hour * 2).Unix(),
 		"pilot": "dummy-pilot",
+		"aud":   "unit-test",
 	}
 
 	WrongUserClaims = map[string]any{
 		"sub":   "c5773f41d17d27bd53b1e6794aedc32d7906e779@elixir-europe.org",
-		"aud":   "15137645-3153-4d49-9ddb-594027cd4ca7",
+		"aud":   "unit-test",
 		"azp":   "15137645-3153-4d49-9ddb-594027cd4ca7",
 		"scope": "ga4gh_passport_v1 openid",
 		"iss":   "https://dummy.ega.nbis.se",
@@ -49,7 +50,7 @@ var (
 
 	ExpiredClaims = map[string]any{
 		"sub":   "dummy",
-		"aud":   "15137645-3153-4d49-9ddb-594027cd4ca7",
+		"aud":   "unit-test",
 		"azp":   "15137645-3153-4d49-9ddb-594027cd4ca7",
 		"scope": "ga4gh_passport_v1 openid",
 		"iss":   "https://dummy.ega.nbis.se",
@@ -60,7 +61,7 @@ var (
 
 	NonValidClaims = map[string]any{
 		"sub":   "c5773f41d17d27bd53b1e6794aedc32d7906e779@elixir-europe.org",
-		"aud":   "15137645-3153-4d49-9ddb-594027cd4ca7",
+		"aud":   "unit-test",
 		"azp":   "15137645-3153-4d49-9ddb-594027cd4ca7",
 		"scope": "ga4gh_passport_v1 openid",
 		"iss":   "https://dummy.ega.nbis.se",
@@ -73,7 +74,7 @@ var (
 		"iss":       "Online JWT Builder",
 		"iat":       time.Now().Unix(),
 		"exp":       time.Now().Add(time.Hour * 2).Unix(),
-		"aud":       "4e9416a7-3515-447a-b848-d4ac7a57f",
+		"aud":       "unit-test",
 		"sub":       "pleasefix@snurre-in-the-house.org",
 		"auth_time": "1632207224",
 		"jti":       "cc847f9c-7608-4b4f-9c6f-6e734813355f",

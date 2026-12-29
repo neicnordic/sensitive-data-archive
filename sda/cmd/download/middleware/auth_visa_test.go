@@ -7,9 +7,6 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,7 +14,6 @@ import (
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/lestrrat-go/jwx/v4/jwt"
-	"github.com/neicnordic/sensitive-data-archive/cmd/download/visa"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -33,16 +29,8 @@ func TestLooksLikeJWT(t *testing.T) {
 	assert.False(t, looksLikeJWT(opaque))
 }
 
-func TestAuthenticate_JWTShapedInvalid_NoUserinfoFallback(t *testing.T) {
+func TestAuthenticate_JWTShapedInvalid(t *testing.T) {
 	ensureTestConfig(t)
-
-	userinfoCalls := int32(0)
-	userinfoServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&userinfoCalls, 1)
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"sub":"user-123"}`))
-	}))
-	t.Cleanup(userinfoServer.Close)
 
 	_, pubA := newKeyPair(t)
 	privB, _ := newKeyPair(t)
@@ -54,58 +42,20 @@ func TestAuthenticate_JWTShapedInvalid_NoUserinfoFallback(t *testing.T) {
 
 	auth = &Authenticator{Keyset: keyset}
 
-	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second)
-	require.NoError(t, err)
-
-	_, err = authenticateStructureBased(badToken, userinfoClient)
+	_, err := authenticateStructureBased(badToken)
 	assert.Error(t, err)
-	assert.Equal(t, int32(0), atomic.LoadInt32(&userinfoCalls))
 }
 
-func TestAuthenticate_OpaqueToken_UserinfoFlow(t *testing.T) {
+func TestAuthenticate_OpaqueTokenRejected(t *testing.T) {
 	ensureTestConfig(t)
 
-	userinfoServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"sub":"user-123"}`))
-	}))
-	t.Cleanup(userinfoServer.Close)
-
-	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second)
-	require.NoError(t, err)
-
-	authCtx, err := authenticateStructureBased("opaque-token", userinfoClient)
-	require.NoError(t, err)
-	assert.Equal(t, "user-123", authCtx.Subject)
-}
-
-func TestAuthenticate_DottyOpaque_UserinfoFlow(t *testing.T) {
-	ensureTestConfig(t)
-
-	userinfoCalls := int32(0)
-	userinfoServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		atomic.AddInt32(&userinfoCalls, 1)
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"sub":"user-123"}`))
-	}))
-	t.Cleanup(userinfoServer.Close)
-
-	userinfoClient, err := visa.NewUserinfoClient(userinfoServer.URL, time.Second)
-	require.NoError(t, err)
-
-	token := "abc." + base64.RawURLEncoding.EncodeToString([]byte("not-json")) + ".xyz"
-	authCtx, err := authenticateStructureBased(token, userinfoClient)
-	require.NoError(t, err)
-	assert.Equal(t, "user-123", authCtx.Subject)
-	assert.Equal(t, int32(1), atomic.LoadInt32(&userinfoCalls))
-}
-
-func TestAuthenticate_OpaqueToken_Disallowed(t *testing.T) {
-	ensureTestConfig(t)
-	setAuthAllowOpaque(t, false)
-
-	_, err := authenticateStructureBased("opaque-token", nil)
-	assert.Error(t, err)
+	for _, token := range []string{
+		"opaque-token",
+		"abc." + base64.RawURLEncoding.EncodeToString([]byte("not-json")) + ".xyz",
+	} {
+		_, err := authenticateStructureBased(token)
+		assert.EqualError(t, err, "opaque tokens are not accepted", token)
+	}
 }
 
 func b64JSON(t *testing.T, value any) string {
@@ -139,6 +89,7 @@ func signJWT(t *testing.T, priv *rsa.PrivateKey, iss, sub string, exp time.Time)
 	require.NoError(t, token.Set(jwt.ExpirationKey, exp))
 	require.NoError(t, token.Set(jwt.IssuedAtKey, time.Now().Add(-1*time.Minute)))
 	require.NoError(t, token.Set(jwt.NotBeforeKey, time.Now().Add(-1*time.Minute)))
+	require.NoError(t, token.Set(jwt.AudienceKey, "test"))
 
 	headers := jws.NewHeaders()
 	require.NoError(t, headers.Set(jwk.KeyIDKey, "test-key"))

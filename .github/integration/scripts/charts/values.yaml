@@ -94,6 +94,8 @@ global:
     jwkPath: "/jwk"
     id: DfCieZLuBU
     secret: DfCieZLuBU
+    # The test token from sign_jwt.sh has aud XC56EL11xx; tokens auth resigns get global.oidc.id.
+    audiences: ["XC56EL11xx", "DfCieZLuBU"]
   reencrypt:
     host: pipeline-sda-svc-reencrypt
     port: 50051

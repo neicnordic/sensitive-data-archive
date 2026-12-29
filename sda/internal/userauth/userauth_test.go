@@ -35,6 +35,7 @@ func TestUserAuthTestSuite(t *testing.T) {
 }
 
 func (ts *UserAuthTest) SetupTest() {
+	allowedAudiences = []string{"unit-test"}
 }
 
 func TestMain(m *testing.M) {
@@ -107,14 +108,14 @@ func TestMain(m *testing.M) {
 	}
 
 	log.Println("starting tests")
-	_ = m.Run()
+	code := m.Run()
 
 	log.Println("tests completed")
 	if err := pool.Purge(oidc); err != nil {
 		log.Fatalf("Could not purge resource: %s", err)
 	}
 
-	os.Exit(0)
+	os.Exit(code)
 }
 
 func (ts *UserAuthTest) TestAlwaysAuthenticator() {
@@ -126,7 +127,7 @@ func (ts *UserAuthTest) TestAlwaysAuthenticator() {
 
 func (ts *UserAuthTest) TestUserTokenAuthenticator_NoFile() {
 	a := NewValidateFromToken(jwk.NewSet())
-	err := a.ReadJwtPubKeyPath("")
+	err := a.ReadAndAddJwtPubKeyFromPath("")
 	assert.Error(ts.T(), err)
 }
 
@@ -144,7 +145,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_GetFile() {
 	jwtpubkeypath := demoKeysPath + "/public-key/"
 
 	a := NewValidateFromToken(jwk.NewSet())
-	err = a.ReadJwtPubKeyPath(jwtpubkeypath)
+	err = a.ReadAndAddJwtPubKeyFromPath(jwtpubkeypath)
 	assert.NoError(ts.T(), err)
 	assert.Equal(ts.T(), 2, a.Keyset.Len())
 
@@ -155,7 +156,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_WrongURL() {
 	a := NewValidateFromToken(jwk.NewSet())
 	jwtpubkeyurl := "/dummy/"
 
-	err := a.FetchJwtPubKeyURL(context.Background(), jwtpubkeyurl)
+	err := a.FetchAndAddJwtPubKeyFromURL(context.Background(), jwtpubkeyurl)
 	assert.Equal(ts.T(), "jwtpubkeyurl is not a proper URL (/dummy/)", err.Error())
 }
 
@@ -163,7 +164,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_BadURL() {
 	a := NewValidateFromToken(jwk.NewSet())
 	jwtpubkeyurl := "dummy.com/jwk"
 
-	err := a.FetchJwtPubKeyURL(context.Background(), jwtpubkeyurl)
+	err := a.FetchAndAddJwtPubKeyFromURL(context.Background(), jwtpubkeyurl)
 	assert.Equal(ts.T(), "parse \"dummy.com/jwk\": invalid URI for request", err.Error())
 }
 
@@ -171,7 +172,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_GoodURL() {
 	a := NewValidateFromToken(jwk.NewSet())
 	jwtpubkeyurl := fmt.Sprintf("http://localhost:%d/jwk", OIDCport)
 
-	err := a.FetchJwtPubKeyURL(context.Background(), jwtpubkeyurl)
+	err := a.FetchAndAddJwtPubKeyFromURL(context.Background(), jwtpubkeyurl)
 	assert.NoError(ts.T(), err, "failed to fetch remote JWK")
 	assert.Equal(ts.T(), 3, a.Keyset.Len())
 }
@@ -189,7 +190,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 
 	jwtpubkeypath := demoKeysPath + "/public-key/"
 	a := NewValidateFromToken(jwk.NewSet())
-	_ = a.ReadJwtPubKeyPath(jwtpubkeypath)
+	_ = a.ReadAndAddJwtPubKeyFromPath(jwtpubkeypath)
 
 	// Parse demo private key
 	prKeyParsed, err := helper.ParsePrivateRSAKey(prKeyPath, "/rsa")
@@ -240,7 +241,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 	r.URL.Path = "/username/"
 	_, nonvalidToken := a.Authenticate(r)
 	// The error output is huge so a smaller part is compared
-	assert.Equal(ts.T(), "\"iat\" not satisfied", nonvalidToken.Error())
+	assert.Contains(ts.T(), nonvalidToken.Error(), "\"iat\" not satisfied")
 
 	// Elixir tokens broken
 	r, _ = http.NewRequest("", "/", nil)
@@ -248,7 +249,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 	r.Header.Set("X-Amz-Security-Token", defaultToken[3:])
 	r.URL.Path = "/username/"
 	_, brokenToken := a.Authenticate(r)
-	assert.Contains(ts.T(), brokenToken.Error(), "failed to parse jws: failed to parse JOSE headers:")
+	assert.Contains(ts.T(), brokenToken.Error(), "failed to parse JOSE headers")
 
 	r, _ = http.NewRequest("", "/", nil)
 	r.Host = "localhost"
@@ -257,7 +258,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 	_, err = a.Authenticate(r)
 	assert.Error(ts.T(), err)
 	_, brokenToken2 := a.Authenticate(r)
-	assert.Contains(ts.T(), brokenToken2.Error(), "failed to parse jws: failed to parse JOSE headers:")
+	assert.Contains(ts.T(), brokenToken2.Error(), "failed to parse JOSE headers")
 
 	// Bad issuer
 	basIss, err := helper.CreateRSAToken(prKeyParsed, "RS256", helper.WrongTokenAlgClaims)
@@ -268,7 +269,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_RSA() {
 	r.Header.Set("X-Amz-Security-Token", basIss)
 	r.URL.Path = "/dummy/"
 	_, err = a.Authenticate(r)
-	assert.Contains(ts.T(), err.Error(), "failed to get issuer from token")
+	assert.Contains(ts.T(), err.Error(), "failed to get issuer hostname from token")
 
 	// Delete the keys when testing is done or failed
 	defer os.RemoveAll(demoKeysPath)
@@ -286,7 +287,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_EC() {
 	jwtpubkeypath := demoKeysPath + "/public-key/"
 
 	a := NewValidateFromToken(jwk.NewSet())
-	_ = a.ReadJwtPubKeyPath(jwtpubkeypath)
+	_ = a.ReadAndAddJwtPubKeyFromPath(jwtpubkeypath)
 
 	// Parse demo private key
 	prKeyParsed, err := helper.ParsePrivateECKey(prKeyPath, "/ec")
@@ -327,7 +328,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_EC() {
 	r.URL.Path = "/username/"
 	_, nonvalidToken := a.Authenticate(r)
 	// The error output is huge so a smaller part is compared
-	assert.Equal(ts.T(), "\"iat\" not satisfied", nonvalidToken.Error())
+	assert.Contains(ts.T(), nonvalidToken.Error(), "\"iat\" not satisfied")
 
 	// Elixir tokens broken
 	r, _ = http.NewRequest("", "/", nil)
@@ -335,14 +336,14 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_EC() {
 	r.Header.Set("X-Amz-Security-Token", defaultToken[3:])
 	r.URL.Path = "/username/"
 	_, brokenToken := a.Authenticate(r)
-	assert.Contains(ts.T(), brokenToken.Error(), "failed to parse jws: failed to parse JOSE headers:")
+	assert.Contains(ts.T(), brokenToken.Error(), "failed to parse JOSE headers")
 
 	r, _ = http.NewRequest("", "/", nil)
 	r.Host = "localhost"
 	r.Header.Set("X-Amz-Security-Token", "random"+defaultToken)
 	r.URL.Path = "/username/"
 	_, brokenToken2 := a.Authenticate(r)
-	assert.Contains(ts.T(), brokenToken2.Error(), "failed to parse jws: failed to parse JOSE headers:")
+	assert.Contains(ts.T(), brokenToken2.Error(), "failed to parse JOSE headers")
 
 	// Bad issuer
 	basIss, err := helper.CreateECToken(prKeyParsed, "ES256", helper.WrongTokenAlgClaims)
@@ -353,7 +354,7 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_EC() {
 	r.Header.Set("X-Amz-Security-Token", basIss)
 	r.URL.Path = "/dummy/"
 	_, err = a.Authenticate(r)
-	assert.Contains(ts.T(), err.Error(), "failed to get issuer from token")
+	assert.Contains(ts.T(), err.Error(), "failed to get issuer hostname from token")
 
 	defer os.RemoveAll(demoKeysPath)
 }
@@ -371,7 +372,7 @@ func (ts *UserAuthTest) TestWrongKeyType_RSA() {
 	jwtpubkeypath := demoKeysPath + "/public-key/"
 
 	a := NewValidateFromToken(jwk.NewSet())
-	_ = a.ReadJwtPubKeyPath(jwtpubkeypath)
+	_ = a.ReadAndAddJwtPubKeyFromPath(jwtpubkeypath)
 
 	// Parse demo private key
 	_, err = helper.ParsePrivateRSAKey(prKeyPath, demoPrKeyName)
@@ -393,7 +394,7 @@ func (ts *UserAuthTest) TestWrongKeyType_EC() {
 	jwtpubkeypath := demoKeysPath + "/public-key/"
 
 	a := NewValidateFromToken(jwk.NewSet())
-	_ = a.ReadJwtPubKeyPath(jwtpubkeypath)
+	_ = a.ReadAndAddJwtPubKeyFromPath(jwtpubkeypath)
 
 	// Parse demo private key
 	_, err = helper.ParsePrivateECKey(prKeyPath, demoPrKeyName)
@@ -422,20 +423,74 @@ func (ts *UserAuthTest) TestUserTokenAuthenticator_ValidateSignature_HS() {
 	assert.Contains(ts.T(), wrongAlg.Error(), "failed to find key with key ID")
 }
 
-func TestGetBearerToken(t *testing.T) {
-	authHeader := "Bearer sometoken"
-	_, err := readTokenFromHeader(authHeader)
-	assert.NoError(t, err)
+func (ts *UserAuthTest) TestUserTokenAuthenticator_Audience() {
+	demoKeysPath := ts.T().TempDir()
+	prKeyPath, pubKeyPath, err := helper.MakeFolder(demoKeysPath)
+	assert.NoError(ts.T(), err)
+	assert.NoError(ts.T(), helper.CreateRSAkeys(prKeyPath, pubKeyPath))
 
-	authHeader = "Bearer "
-	_, err = readTokenFromHeader(authHeader)
-	assert.EqualError(t, err, "token string is missing from authorization header")
+	a := NewValidateFromToken(jwk.NewSet())
+	assert.NoError(ts.T(), a.ReadAndAddJwtPubKeyFromPath(pubKeyPath))
 
-	authHeader = "Beare"
-	_, err = readTokenFromHeader(authHeader)
-	assert.EqualError(t, err, "authorization scheme must be bearer")
+	prKey, err := helper.ParsePrivateRSAKey(prKeyPath, "/rsa")
+	assert.NoError(ts.T(), err)
 
-	authHeader = ""
-	_, err = readTokenFromHeader(authHeader)
-	assert.EqualError(t, err, "authorization scheme must be bearer")
+	allowedAudiences = []string{"unit-test", "other-allowed"}
+
+	for _, tc := range []struct {
+		name    string
+		aud     any
+		wantErr string
+	}{
+		{name: "allowed audience", aud: "unit-test"},
+		{name: "second allowed audience", aud: "other-allowed"},
+		{name: "allowed audience among others", aud: []string{"foreign-client", "unit-test"}},
+		{name: "foreign audience", aud: "foreign-client", wantErr: "token audience not valid"},
+		{name: "no audience", wantErr: "failed to get audience from token"},
+	} {
+		claims := map[string]any{
+			"iss": "https://dummy.ega.nbis.se",
+			"sub": "dummy",
+			"exp": time.Now().Add(time.Hour).Unix(),
+		}
+		if tc.aud != nil {
+			claims["aud"] = tc.aud
+		}
+		token, err := helper.CreateRSAToken(prKey, "RS256", claims)
+		assert.NoError(ts.T(), err)
+
+		for header, value := range map[string]string{
+			"X-Amz-Security-Token": token,
+			"Authorization":        "Bearer " + token,
+		} {
+			r, _ := http.NewRequest(http.MethodGet, "/", nil)
+			r.Header.Set(header, value)
+
+			_, err := a.Authenticate(r)
+			if tc.wantErr == "" {
+				assert.NoError(ts.T(), err, "%s via %s", tc.name, header)
+			} else {
+				assert.EqualError(ts.T(), err, tc.wantErr, "%s via %s", tc.name, header)
+			}
+		}
+	}
+}
+
+func (ts *UserAuthTest) TestUserTokenAuthenticator_AuthorizationHeader() {
+	a := NewValidateFromToken(jwk.NewSet())
+
+	for header, wantErr := range map[string]string{
+		"Bearer ":         "token string is missing from authorization header",
+		"Beare sometoken": "authorization scheme must be bearer",
+		"Bearer a b":      "token string is missing from authorization header",
+	} {
+		r, _ := http.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set("Authorization", header)
+		_, err := a.Authenticate(r)
+		assert.EqualError(ts.T(), err, wantErr, header)
+	}
+
+	r, _ := http.NewRequest(http.MethodGet, "/", nil)
+	_, err := a.Authenticate(r)
+	assert.EqualError(ts.T(), err, "no access token supplied")
 }

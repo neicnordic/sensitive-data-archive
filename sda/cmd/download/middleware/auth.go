@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -133,14 +134,6 @@ func InitAuth() error {
 	pubKeyURL := config.JWTPubKeyURL()
 
 	if pubKeyPath == "" && pubKeyURL == "" {
-		// When allow-opaque is enabled and no JWT keys are configured,
-		// all tokens will go through userinfo. This is valid.
-		if config.AuthAllowOpaque() {
-			log.Warn("no JWT keys configured; all tokens will be treated as opaque")
-
-			return nil
-		}
-
 		return errors.New("either jwt.pubkey-path or jwt.pubkey-url must be configured")
 	}
 
@@ -398,23 +391,22 @@ func (a *Authenticator) verifyJWT(tokenStr string) (jwt.Token, error) {
 		}
 	}
 
-	// Validate audience if configured
-	if audience := config.OIDCAudience(); audience != "" {
-		aud, ok := token.Audience()
-		if !ok {
-			return nil, errors.New("no audience in token")
-		}
-		found := false
-		for _, a := range aud {
-			if a == audience {
-				found = true
+	tokenAudiences, ok := token.Audience()
+	if !ok {
+		return nil, errors.New("failed to get audience from token")
+	}
 
-				break
-			}
+	validAud := false
+	for _, tokenAud := range tokenAudiences {
+		if slices.Contains(config.OIDCAllowedAudiences(), tokenAud) {
+			validAud = true
+
+			break
 		}
-		if !found {
-			return nil, errors.New("invalid audience")
-		}
+	}
+
+	if !validAud {
+		return nil, errors.New("token audience not valid")
 	}
 
 	return token, nil
@@ -439,86 +431,33 @@ type authResult struct {
 	Token      jwt.Token
 }
 
-// authenticateStructureBased performs structure-based authentication.
-// JWT-shaped tokens are validated locally; opaque tokens go through userinfo.
-func authenticateStructureBased(rawToken string, userinfoClient *visa.UserinfoClient) (*authResult, error) {
-	if looksLikeJWT(rawToken) {
-		// JWT-shaped: MUST validate locally, no userinfo fallback
-		token, err := auth.verifyJWT(rawToken)
-		if err != nil {
-			return nil, fmt.Errorf("jwt validation failed: %w", err)
-		}
-
-		iss, ok := token.Issuer()
-		if !ok {
-			return nil, errors.New("failed to extract issuer")
-		}
-		sub, ok := token.Subject()
-		if !ok {
-			return nil, errors.New("failed to extract issuer")
-		}
-
-		return &authResult{
-			Issuer:     iss,
-			Subject:    sub,
-			AuthSource: "jwt",
-			Token:      token,
-		}, nil
+// authenticateStructureBased validates a JWT-shaped token locally.
+// Opaque tokens are refused, since there is no audience to check.
+func authenticateStructureBased(rawToken string) (*authResult, error) {
+	if !looksLikeJWT(rawToken) {
+		return nil, errors.New("opaque tokens are not accepted")
 	}
 
-	// Opaque token
-	if !config.AuthAllowOpaque() {
-		return nil, errors.New("opaque tokens not allowed")
+	token, err := auth.verifyJWT(rawToken)
+	if err != nil {
+		return nil, fmt.Errorf("jwt validation failed: %w", err)
 	}
 
-	// Userinfo fallback for opaque tokens only
-	if userinfoClient == nil {
-		return nil, errors.New("userinfo client not configured for opaque token auth")
+	iss, ok := token.Issuer()
+	if !ok {
+		return nil, errors.New("failed to extract issuer")
 	}
-
-	userinfo, err := userinfoClient.FetchUserinfo(rawToken)
-	if err != nil || userinfo.Sub == "" {
-		if err != nil {
-			return nil, fmt.Errorf("userinfo failed: %w", err)
-		}
-
-		return nil, errors.New("userinfo returned empty subject")
+	sub, ok := token.Subject()
+	if !ok {
+		return nil, errors.New("failed to extract issuer")
 	}
-
-	// For opaque tokens, issuer comes from configured OIDC issuer
-	issuer := config.OIDCIssuer()
 
 	return &authResult{
-		Issuer:     issuer,
-		Subject:    userinfo.Sub,
-		AuthSource: "userinfo",
-		Token:      nil,
+		Issuer:     iss,
+		Subject:    sub,
+		AuthSource: "jwt",
+		Token:      token,
 	}, nil
-}
-
-// resolveUserinfoClient returns a UserinfoClient for opaque token exchange.
-// It prefers the visa validator's client, falling back to standalone discovery.
-func resolveUserinfoClient(visaValidator *visa.Validator) *visa.UserinfoClient {
-	if visaValidator != nil {
-		return visaValidator.UserinfoClient()
-	}
-
-	userinfoURL := config.VisaUserinfoURL()
-	if userinfoURL == "" && config.OIDCIssuer() != "" {
-		if discovered, err := visa.DiscoverUserinfoURL(config.OIDCIssuer()); err == nil {
-			userinfoURL = discovered
-		}
-	}
-
-	if userinfoURL != "" {
-		if uc, err := visa.NewUserinfoClient(userinfoURL, time.Duration(config.VisaCacheUserinfoTTL())*time.Second); err == nil {
-			return uc
-		}
-	}
-
-	log.Warn("auth.allow-opaque is enabled but no userinfo client could be created (configure visa.userinfo-url or oidc.issuer)")
-
-	return nil
 }
 
 // TokenMiddleware performs access token verification and validation.
@@ -526,12 +465,6 @@ func resolveUserinfoClient(visaValidator *visa.Validator) *visa.UserinfoClient {
 // If db is provided and allow-all-data is disabled, the user's datasets are populated from the database.
 // If visaValidator is provided, GA4GH visa-based access is also computed based on permission.model.
 func TokenMiddleware(db DatasetLookup, visaValidator *visa.Validator, auditLogger audit.Logger) gin.HandlerFunc {
-	// Determine userinfo client for opaque token support.
-	var userinfoClient *visa.UserinfoClient
-	if config.AuthAllowOpaque() {
-		userinfoClient = resolveUserinfoClient(visaValidator)
-	}
-
 	auditDenied := func(c *gin.Context, status int) {
 		auditLogger.Log(c.Request.Context(), audit.Event{
 			Event:         audit.EventDenied,
@@ -588,8 +521,8 @@ func TokenMiddleware(db DatasetLookup, visaValidator *visa.Validator, auditLogge
 
 		// Authenticate: structure-based if visa support is active, legacy otherwise
 		var authCtx AuthContext
-		if needsVisa || config.AuthAllowOpaque() { // nolint:nestif
-			result, authErr := authenticateStructureBased(rawToken, userinfoClient)
+		if needsVisa { // nolint:nestif
+			result, authErr := authenticateStructureBased(rawToken)
 			if authErr != nil {
 				log.Debugf("authentication failed: %v", authErr)
 				c.Header("Content-Type", "application/problem+json")

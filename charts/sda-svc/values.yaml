@@ -229,6 +229,8 @@ global:
     jwtPub:
     # @param jwtTTL, TTL of the resigned token (hours)
     jwtTTL: 168
+    # @param jwtAudience, audience (aud) of the resigned token, defaults to global.oidc.id
+    jwtAudience: ""
     # @param resignJwt, if true (or empty) the jwt will be resigned with the jwtKey
     resignJwt: false
     # @param corsOrigins, domain name of allowed origin for cross-domain requests
@@ -371,10 +373,6 @@ global:
       # @param global.downloadV2.permission.model permission model: ownership, visa, or combined
       model: "combined"
 
-    auth:
-      # @param global.downloadV2.auth.allowOpaque allow userinfo-based auth for opaque (non-JWT) tokens
-      allowOpaque: true
-
     visa:
       # @param global.downloadV2.visa.enabled enable GA4GH visa support for dataset access
       enabled: false
@@ -436,6 +434,8 @@ global:
     acrValues: ""
     # @param global.oidc.jwtSecret name of k8s secret containing JWT public keys for token verification (optional)
     jwtSecret: ""
+    # @param global.oidc.audiences JWT audiences (aud) accepted by api, s3inbox and download v2; defaults to global.oidc.id and global.auth.jwtAudience
+    audiences: []
 
   s3Inbox:
     url: ""

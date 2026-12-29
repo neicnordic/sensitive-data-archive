@@ -124,13 +124,14 @@ c4gh:
 # --- AUTH & OIDC VISA VALIDATION ---
 jwt:
   pubkey-path: "/shared/keys/pub/"
+  allowed_audiences: "XC56EL11xx"
   allow-all-data: true
 
 permission:
   model: "combined"
 
 auth:
-  allow-opaque: false
+  allowed_audiences: "XC56EL11xx"  # api and s3inbox
   # Stripped cega configuration block as requested
 
 visa:
