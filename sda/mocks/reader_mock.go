@@ -21,6 +21,9 @@ func (readSeekCloser) Close() error { return nil }
 func (r *MockReader) NewFileReader(_ context.Context, location, filePath string) (io.ReadCloser, error) {
 	args := r.Called(location, filePath)
 	content, err := args.Get(0), args.Error(1)
+	if rc, ok := content.(io.ReadCloser); ok {
+		return rc, err
+	}
 	if content != nil {
 		return readSeekCloser{bytes.NewReader(content.([]byte))}, err
 	}
