@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"syscall"
 	"testing"
 
 	"github.com/google/uuid"
@@ -38,6 +39,8 @@ func TestVerify(t *testing.T) {
 		reverifyFailedDecryptedChecksumCase,
 		truncatedSegmentCase,
 		malformedHeaderCase,
+		storageReadErrorCase("storage_read_connection_reset", syscall.ECONNRESET),
+		storageReadErrorCase("storage_read_unexpected_eof", io.ErrUnexpectedEOF),
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			mockReader, mockDatabase, mockBroker := tc.newMocks(t)
@@ -599,6 +602,68 @@ var truncatedSegmentCase = testCase{
 		mockBroker.AssertExpectations(t)
 	},
 	expectedError: nil,
+}
+
+// failingReader returns data and then fails with err, like an archive object
+// whose connection breaks part way through the download.
+type failingReader struct {
+	data []byte
+	err  error
+}
+
+func (r *failingReader) Read(p []byte) (int, error) {
+	if len(r.data) == 0 {
+		return 0, r.err
+	}
+	n := copy(p, r.data)
+	r.data = r.data[n:]
+
+	return n, nil
+}
+
+func (r *failingReader) Close() error { return nil }
+
+// storageReadErrorCase makes reading the archive object fail part way into the
+// second data segment. The error must be returned so the message is requeued,
+// without writing an error event or sending the message to the error queue.
+// io.ErrUnexpectedEOF is swallowed by the crypt4gh reader and must still be
+// treated as a storage error.
+func storageReadErrorCase(name string, readErr error) testCase {
+	return testCase{
+		name: name,
+		sourceMessage: schema.IngestionVerification{
+			User:               "unit_test_user",
+			FilePath:           "/unit_test_read_error.c4gh",
+			FileID:             "read_error",
+			ArchivePath:        "/read_error",
+			EncryptedChecksums: []schema.Checksums{},
+			ReVerify:           false,
+		},
+		newMocks: func(t *testing.T) (*mocks.MockReader, *mocks.MockDatabase, *mocks.MockBroker) {
+			mockReader := &mocks.MockReader{}
+			mockDatabase := &mocks.MockDatabase{}
+
+			fileData, err := generateFileTestData(bytes.Repeat([]byte("a"), 100000))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cut := 65536 + 12 + 16 + 5
+
+			mockDatabase.On("GetFileStatus", "read_error").Return("verified", nil).Once()
+			mockDatabase.On("GetHeader", "read_error").Return(fileData.header, nil).Once()
+			mockDatabase.On("GetArchiveLocation", "read_error").Return("archive_location", nil).Once()
+			mockReader.On("GetFileSize", "archive_location", "/read_error").Return(int64(len(fileData.encryptedContentNoHeader)), nil).Once()
+			mockReader.On("NewFileReader", "archive_location", "/read_error").Return(&failingReader{data: fileData.encryptedContentNoHeader[:cut], err: readErr}, nil).Once()
+
+			return mockReader, mockDatabase, &mocks.MockBroker{}
+		},
+		assertMocks: func(t *testing.T, mockReader *mocks.MockReader, mockDatabase *mocks.MockDatabase, mockBroker *mocks.MockBroker) {
+			mockReader.AssertExpectations(t)
+			mockDatabase.AssertExpectations(t)
+			mockBroker.AssertExpectations(t)
+		},
+		expectedError: readErr,
+	}
 }
 
 func TestEncryptedSegmentSizeRecoversFromMalformedHeader(t *testing.T) {

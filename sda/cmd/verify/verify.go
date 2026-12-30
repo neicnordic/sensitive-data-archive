@@ -187,6 +187,24 @@ func copyDecrypted(dst io.Writer, src io.Reader) (n int64, err error) {
 	return io.Copy(dst, src)
 }
 
+// storageReader records the last error from reading the archive file, so that
+// a failed download can be told apart from a failed decryption after the copy.
+// The crypt4gh reader hides some read errors, such as io.ErrUnexpectedEOF when
+// the connection closes part way through the object.
+type storageReader struct {
+	io.Reader
+	err error
+}
+
+func (r *storageReader) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if err != nil && !errors.Is(err, io.EOF) {
+		r.err = err
+	}
+
+	return n, err
+}
+
 func (app *verify) handleMessage(ctx context.Context, message *broker.Message) ([]func(), error) {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -317,7 +335,8 @@ func (app *verify) handleMessage(ctx context.Context, message *broker.Message) (
 		return nil, nil
 	}
 
-	mr := io.MultiReader(bytes.NewReader(header), io.TeeReader(f, archivedChecksum))
+	archiveFile := &storageReader{Reader: f}
+	mr := io.MultiReader(bytes.NewReader(header), io.TeeReader(archiveFile, archivedChecksum))
 	c4ghr, err := streaming.NewCrypt4GHReader(mr, *key, nil)
 	if err != nil {
 		span.Warn("failed to open c4gh decryptor stream", slog.Any("error", err))
@@ -339,6 +358,13 @@ func (app *verify) handleMessage(ctx context.Context, message *broker.Message) (
 			span.Warn("context canceled while decrypting file")
 
 			return nil, err
+		}
+
+		// A broken download is retried by requeuing the message.
+		if archiveFile.err != nil {
+			span.Warn("failed to read file from archive storage", slog.Any("error", archiveFile.err))
+
+			return nil, archiveFile.err
 		}
 
 		span.Error("failed to copy decrypted data", err)
