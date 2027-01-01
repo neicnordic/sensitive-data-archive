@@ -300,7 +300,7 @@ jobs:
 
       - name: Comment PR
         if: steps.changes.outputs.changed == 'true'
-        uses: marocchino/sticky-pull-request-comment@v3
+        uses: marocchino/sticky-pull-request-comment@v4
         with:
           header: ${{ matrix.name }} Trivy results
           path: trivy-comment.md

@@ -107,7 +107,7 @@ jobs:
 
       - name: Codecov
         if: github.event_name != 'merge_group'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           file: ./sda-download/coverage.txt
@@ -147,7 +147,7 @@ jobs:
 
       - name: Codecov
         if: github.event_name != 'merge_group'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./sda/coverage.txt
@@ -157,7 +157,7 @@ jobs:
 
       - name: Codecov (download v2 visa)
         if: github.event_name != 'merge_group'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: ./sda/coverage-visas.txt
@@ -192,7 +192,7 @@ jobs:
 
       - name: Codecov
         if: github.event_name != 'merge_group'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           file: ./sda-admin/coverage.txt
@@ -226,7 +226,7 @@ jobs:
 
       - name: Codecov
         if: github.event_name != 'merge_group'
-        uses: codecov/codecov-action@v7.1.1
+        uses: codecov/codecov-action@v7.2.0
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           file: ./sda-validator/orchestrator/coverage.txt
